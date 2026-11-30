@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import re
 import json
 import urllib.request
 import zipfile
@@ -13,34 +14,68 @@ from . import config, db
 from .scoring import is_season_match, match_meta, score_match
 
 
-def download(url: str = None, dest: Path = None) -> Path:
+def download(url: str = None) -> bytes:
+    """Download a Cricsheet archive into memory (Vercel has no lasting disk)."""
     url = url or config.CRICSHEET_URL
-    dest = dest or (config.DATA_DIR / "cricsheet_tests.zip")
-    dest.parent.mkdir(parents=True, exist_ok=True)
     req = urllib.request.Request(url, headers={"User-Agent": "hexarad-xi-fantasy/1.0"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(dest.with_suffix(".tmp"), "wb") as f:
-        while chunk := r.read(1 << 16):
-            f.write(chunk)
-    dest.with_suffix(".tmp").replace(dest)
-    return dest
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read()
 
 
-def iter_matches(source: bytes | Path, filename: str = "") -> Iterator[tuple[str, dict]]:
-    """Yield (match_id, match) from a zip archive or a single JSON file."""
+# README.txt lines look like:
+# 2026-10-27 - international - Test - male - 1525661 - South Africa vs Australia
+README_LINE = re.compile(r"^(\d{4}-\d{2}-\d{2}) - [^-]+ - (.+?) - (male|female) - (\d+) - (.*)$")
+
+
+def _wanted_from_readme(z: zipfile.ZipFile, since: str | None, until: str | None) -> set[str] | None:
+    """Use the archive's README to skip parsing matches outside the date window."""
+    try:
+        text = z.read("README.txt").decode("utf-8", "replace")
+    except KeyError:
+        return None
+    wanted, seen = set(), 0
+    for line in text.splitlines():
+        m = README_LINE.match(line.strip())
+        if not m:
+            continue
+        seen += 1
+        day, mtype, gender, mid = m.group(1), m.group(2).strip(), m.group(3), m.group(4)
+        if mtype == "Test" and gender == "male" and (not since or day >= since) and (not until or day <= until):
+            wanted.add(mid)
+    return wanted if seen else None  # unrecognised README: read everything
+
+
+def iter_matches(source: bytes | Path, filename: str = "", since=None, until=None) -> Iterator[tuple[str, dict]]:
+    """Yield (match_id, match) from a zip archive or a single JSON file.
+
+    since/until (dates) let a big archive skip matches outside the window cheaply.
+    """
     data = source.read_bytes() if isinstance(source, Path) else source
     name = filename or (source.name if isinstance(source, Path) else "")
     if data[:2] == b"PK":
         with zipfile.ZipFile(io.BytesIO(data)) as z:
+            wanted = _wanted_from_readme(z, since and since.isoformat(), until and until.isoformat())
             for member in z.namelist():
-                if member.endswith(".json"):
-                    try:
-                        yield Path(member).stem, json.loads(z.read(member))
-                    except (ValueError, KeyError):
-                        continue
+                if not member.endswith(".json"):
+                    continue
+                if wanted is not None and Path(member).stem not in wanted:
+                    continue
+                try:
+                    yield Path(member).stem, json.loads(z.read(member))
+                except (ValueError, KeyError):
+                    continue
     else:
         match = json.loads(data)
         mid = Path(name).stem if name else match_id_from_info(match)
         yield mid, match
+
+
+def pool_matches(data: bytes, filename: str = ""):
+    return iter_matches(data, filename, since=config.POOL_HISTORY_FROM, until=config.SEASON_START)
+
+
+def season_matches(data: bytes, filename: str = ""):
+    return iter_matches(data, filename, since=config.SEASON_START, until=config.SEASON_END)
 
 
 def match_id_from_info(match: dict) -> str:
@@ -162,11 +197,25 @@ def _ordinal(n) -> str:
 
 
 def fetch_and_ingest(conn) -> dict:
-    path = download()
-    result = ingest_season(conn, iter_matches(path))
-    with db.transaction(conn):
-        db.set_setting(conn, "last_fetch", _now())
-    return result
+    """Score new season Tests. Uses Cricsheet's small "recently added" archive,
+    falling back to the full Test archive on the first run or if that fails."""
+    sources = [config.CRICSHEET_URL]
+    if db.get_setting(conn, "last_fetch"):
+        sources.insert(0, config.CRICSHEET_RECENT_URL)
+    errors = []
+    for url in sources:
+        try:
+            data = download(url)
+        except Exception as exc:
+            errors.append(f"{url}: {exc}")
+            continue
+        result = ingest_season(conn, season_matches(data))
+        with db.transaction(conn):
+            db.set_setting(conn, "last_fetch", _now())
+            db.log(conn, f"Cricsheet fetch from {url.rsplit('/', 1)[-1]}: {len(result['matches'])} season Test(s) scored")
+        result["source"] = url
+        return result
+    raise RuntimeError("; ".join(errors))
 
 
 def _now():

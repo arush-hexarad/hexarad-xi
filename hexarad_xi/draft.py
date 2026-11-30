@@ -97,6 +97,7 @@ def legal_pick_exists(conn, roles: list[str]) -> bool:
 
 def make_pick(conn, player_id: str, *, by_manager_id: int | None = None, admin: bool = False):
     with db.transaction(conn):
+        db.lock_draft(conn)
         if status(conn) != "live":
             raise DraftError("The draft is not live.")
         manager, pick_no, _ = on_the_clock(conn)
@@ -128,6 +129,7 @@ def make_pick(conn, player_id: str, *, by_manager_id: int | None = None, admin: 
 
 def undo_last(conn):
     with db.transaction(conn):
+        db.lock_draft(conn)
         last = conn.execute("SELECT * FROM picks ORDER BY pick_no DESC LIMIT 1").fetchone()
         if not last:
             raise DraftError("No picks to undo.")

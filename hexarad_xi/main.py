@@ -28,6 +28,8 @@ COOKIE_ARGS = {"httponly": True, "samesite": "lax", "max_age": 60 * 60 * 24 * 20
 def admin_token() -> str:
     if config.ADMIN_TOKEN:
         return config.ADMIN_TOKEN
+    if config.ON_VERCEL:
+        raise HTTPException(503, "Set the ADMIN_TOKEN environment variable in Vercel, then redeploy.")
     conn = db.connect()
     try:
         token = db.get_setting(conn, "generated_admin_token")
@@ -56,8 +58,8 @@ async def auto_fetch_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    token = admin_token()
-    if not config.ADMIN_TOKEN:
+    token = "" if config.ON_VERCEL else admin_token()
+    if not config.ADMIN_TOKEN and token:
         log.warning("ADMIN_TOKEN not set. Generated admin login: /admin/login?token=%s", token)
     task = asyncio.create_task(auto_fetch_loop()) if config.AUTO_FETCH_HOURS > 0 else None
     yield
@@ -94,7 +96,8 @@ def get_viewer(request: Request, conn=Depends(get_conn)) -> Viewer:
     token = request.cookies.get(MANAGER_COOKIE)
     if token:
         manager = conn.execute("SELECT * FROM managers WHERE token = ?", (token,)).fetchone()
-    is_admin = hmac.compare_digest(request.cookies.get(ADMIN_COOKIE, ""), admin_token())
+    cookie = request.cookies.get(ADMIN_COOKIE, "")
+    is_admin = bool(cookie) and hmac.compare_digest(cookie, admin_token())
     return Viewer(manager, is_admin)
 
 
@@ -267,7 +270,7 @@ def draft_state(viewer=Depends(require_viewer), conn=Depends(get_conn)):
     taken = {r["player_id"] for r in conn.execute("SELECT player_id FROM squads").fetchall()}
     pool = []
     for p in conn.execute("SELECT * FROM players WHERE in_pool = 1 "
-                          "ORDER BY hist_points * 1.0 / MAX(hist_tests, 1) DESC").fetchall():
+                          "ORDER BY hist_points * 1.0 / (CASE WHEN hist_tests > 1 THEN hist_tests ELSE 1 END) DESC").fetchall():
         if p["id"] in taken:
             continue
         pool.append({"id": p["id"], "name": p["display_name"], "country": p["country"], "role": p["role"],
@@ -304,6 +307,24 @@ async def draft_pick(request: Request, viewer=Depends(require_viewer), conn=Depe
     except draft.DraftError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     return {"ok": True, "picked": p["display_name"]}
+
+
+# --- Scheduled fetch (Vercel Cron) ---------------------------------------------------
+
+@app.get("/cron/fetch")
+def cron_fetch(request: Request, conn=Depends(get_conn)):
+    """Called daily by Vercel Cron, which sends 'Authorization: Bearer <CRON_SECRET>'."""
+    if not config.CRON_SECRET:
+        return JSONResponse({"error": "Set CRON_SECRET to enable scheduled fetches."}, status_code=503)
+    if not hmac.compare_digest(request.headers.get("authorization", ""), f"Bearer {config.CRON_SECRET}"):
+        raise HTTPException(403)
+    try:
+        result = cricsheet.fetch_and_ingest(conn)
+    except Exception as exc:
+        with db.transaction(conn):
+            db.log(conn, f"Scheduled Cricsheet fetch failed: {exc}")
+        return JSONResponse({"error": str(exc)}, status_code=502)
+    return {"ok": True, "matches": result["matches"], "new_players": result["new_players"]}
 
 
 # --- Admin -----------------------------------------------------------------------
@@ -391,10 +412,10 @@ def draft_action(action: str, order: str = Form(""), viewer=Depends(require_admi
 @app.post("/admin/pool/import")
 def pool_import(viewer=Depends(require_admin), conn=Depends(get_conn)):
     try:
-        path = cricsheet.download()
+        data = cricsheet.download()
     except Exception as e:
-        return back("/admin", err=f"Couldn't download from Cricsheet ({e}). Upload the zip instead.")
-    r = cricsheet.import_pool(conn, cricsheet.iter_matches(path))
+        return back("/admin", err=f"Couldn't download from Cricsheet ({e}).")
+    r = cricsheet.import_pool(conn, cricsheet.pool_matches(data))
     return back("/admin", msg=f"Pool: read {r['tests']} Tests, added {r['added']}, refreshed {r['updated']}")
 
 
@@ -403,7 +424,8 @@ async def upload(kind: str = Form(...), file: UploadFile = File(...), viewer=Dep
                  conn=Depends(get_conn)):
     data = await file.read()
     try:
-        matches = list(cricsheet.iter_matches(data, file.filename or ""))
+        reader = cricsheet.pool_matches if kind == "pool" else cricsheet.season_matches
+        matches = list(reader(data, file.filename or ""))
     except Exception as e:
         return back("/admin", err=f"Couldn't read that file: {e}")
     if kind == "pool":

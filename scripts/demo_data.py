@@ -8,7 +8,7 @@ import random
 import secrets
 from datetime import date, timedelta
 
-from app import config, cricsheet, db, draft
+from hexarad_xi import config, cricsheet, db, draft
 from tests.cricsheet_builder import build_match
 
 random.seed(7)
@@ -63,7 +63,7 @@ def main():
     cricsheet.import_pool(conn, history)
     names = ["Alex", "Sam", "Jordan", "Priya"]
     for n in names:
-        conn.execute("INSERT OR IGNORE INTO managers(name, token) VALUES (?, ?)", (n, secrets.token_urlsafe(8)))
+        conn.execute("INSERT INTO managers(name, token) VALUES (?, ?) ON CONFLICT(name) DO NOTHING", (n, secrets.token_urlsafe(8)))
     draft.set_order(conn, [r["id"] for r in conn.execute("SELECT id FROM managers ORDER BY id")])
     conn.execute("UPDATE players SET role = 'WK', role_confirmed = 1 WHERE name LIKE '%Keep%'")
     conn.execute("UPDATE players SET role = 'AR', role_confirmed = 1 WHERE name LIKE '%AllR%'")
@@ -76,8 +76,8 @@ def main():
         roles = draft.squad_roles(conn, m["id"])
         before = draft.next_pick_no(conn)
         for p in conn.execute("SELECT * FROM players WHERE in_pool = 1 AND id NOT IN (SELECT player_id FROM squads) "
-                              "ORDER BY hist_points * 1.0 / MAX(hist_tests, 1) DESC").fetchall():
-            from app import squad_rules
+                              "ORDER BY hist_points * 1.0 / (CASE WHEN hist_tests > 1 THEN hist_tests ELSE 1 END) DESC").fetchall():
+            from hexarad_xi import squad_rules
             if squad_rules.can_add(roles, p["role"]):
                 draft.make_pick(conn, p["id"], by_manager_id=m["id"])
                 break

@@ -67,9 +67,17 @@ NOT_DISMISSED = {"retired hurt", "retired not out"}
 # --- Infrastructure -------------------------------------------------------------
 DATA_DIR = Path(_env("DATA_DIR", str(Path(__file__).resolve().parent.parent / "data")))
 DB_PATH = DATA_DIR / "hexarad_xi.sqlite3"
+# Postgres connection string (Vercel + Neon/Supabase). Empty = local SQLite file.
+DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or ""
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+# Full archive of men's Tests (pool import, and fallback for score fetches).
 CRICSHEET_URL = _env("CRICSHEET_URL", "https://cricsheet.org/downloads/tests_male_json.zip")
-# Hours between automatic Cricsheet fetches; 0 disables the background job.
-AUTO_FETCH_HOURS = float(_env("AUTO_FETCH_HOURS", "6"))
+# Small archive of matches Cricsheet added in the last 7 days (daily score fetch).
+CRICSHEET_RECENT_URL = _env("CRICSHEET_RECENT_URL", "https://cricsheet.org/downloads/recently_added_7_male_json.zip")
+# Hours between automatic Cricsheet fetches by the server itself; 0 disables it.
+# On Vercel nothing runs between requests, so a daily Vercel Cron job calls /cron/fetch instead.
+AUTO_FETCH_HOURS = float(_env("AUTO_FETCH_HOURS", "0" if ON_VERCEL else "6"))
+CRON_SECRET = _env("CRON_SECRET", "")
 ADMIN_TOKEN = _env("ADMIN_TOKEN", "")
 LEAGUE_NAME = _env("LEAGUE_NAME", "Hexarad XI")
 DRAFT_POLL_SECONDS = 3

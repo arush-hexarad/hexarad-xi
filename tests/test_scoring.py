@@ -1,4 +1,4 @@
-from app.scoring import milestone_bonus, score_match
+from hexarad_xi.scoring import milestone_bonus, score_match
 from tests.cricsheet_builder import build_match, cape_town_2026, person_id
 
 # Hand-checked against the Cape Town scorecard (Oct 2026).

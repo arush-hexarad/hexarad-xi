@@ -96,5 +96,10 @@ async function pick(id, name) {
 }
 
 ['q', 'fc', 'fr'].forEach(id => el(id).addEventListener('input', () => state && renderPool()));
-load();
-setInterval(load, 3000);
+// Poll fast while picks are happening, slowly before the start, and stop once it's over.
+async function loop() {
+  await load();
+  if (state && state.status === 'done') return;
+  setTimeout(loop, state && state.status === 'live' ? 3000 : 15000);
+}
+loop();

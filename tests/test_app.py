@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, main
+from hexarad_xi import config, main
 from tests.cricsheet_builder import cape_town_2026
 
 
@@ -41,7 +41,7 @@ def test_end_to_end(client, monkeypatch):
     r = client.post("/admin/draft/start")
     assert "Draft: start done" in r.text
 
-    from app import db
+    from hexarad_xi import db
     conn = db.connect()
     tokens = {row["name"]: row["token"] for row in conn.execute("SELECT * FROM managers")}
     pool = {row["display_name"]: row["id"] for row in conn.execute("SELECT * FROM players")}

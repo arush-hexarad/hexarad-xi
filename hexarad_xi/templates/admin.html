@@ -13,6 +13,7 @@
     <input type="file" name="file" accept=".zip,.json" required>
     <button class="secondary">Upload Cricsheet zip for the pool</button>
   </form>
+  <p class="small muted">Uploads are a fallback for running locally; Vercel rejects files over about 4 MB, so use the import button there.</p>
   <p><a href="/admin/players">Edit roles, names and pool membership →</a></p>
 </section>
 
@@ -58,7 +59,7 @@
 
 <section class="card">
   <h2>4. Scores <span class="muted small">{{ match_count }} Tests · last fetch {{ last_fetch or 'never' }}</span></h2>
-  <p class="small">{% if config.AUTO_FETCH_HOURS > 0 %}The server checks Cricsheet every {{ config.AUTO_FETCH_HOURS|round(1) }} hours.{% else %}Automatic Cricsheet checks are off (AUTO_FETCH_HOURS=0).{% endif %} You can also fetch now, or upload a match JSON from cricsheet.org/matches if a fetch fails.</p>
+  <p class="small">{% if config.ON_VERCEL %}Vercel Cron checks Cricsheet once a day{% if not config.CRON_SECRET %} <strong>(off: set CRON_SECRET)</strong>{% endif %}.{% elif config.AUTO_FETCH_HOURS > 0 %}The server checks Cricsheet every {{ config.AUTO_FETCH_HOURS|round(1) }} hours.{% else %}Automatic Cricsheet checks are off (AUTO_FETCH_HOURS=0).{% endif %} You can also fetch now, or upload a single match JSON from cricsheet.org/matches if a fetch fails (keep uploads under 4 MB on Vercel).</p>
   <form method="post" action="/admin/fetch" class="inline"><button>Fetch from Cricsheet now</button></form>
   <form method="post" action="/admin/upload" enctype="multipart/form-data" class="inline">
     <input type="hidden" name="kind" value="season">

@@ -2,8 +2,8 @@ import secrets
 
 import pytest
 
-from app import config, draft, league, squad_rules
-from app.cricsheet import guess_role, import_pool, ingest_season
+from hexarad_xi import config, draft, league, squad_rules
+from hexarad_xi.cricsheet import guess_role, import_pool, ingest_season
 from tests.cricsheet_builder import cape_town_2026, person_id
 
 

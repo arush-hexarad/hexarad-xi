@@ -12,8 +12,9 @@ def player_season(conn) -> dict[str, dict]:
     out = {}
     for r in rows:
         divisor = max(r["tests"], config.MIN_DIVISOR)
-        out[r["player_id"]] = {"tests": r["tests"], "points": r["points"],
-                               "average": round(r["points"] / divisor, 1)}
+        points = int(r["points"])  # Postgres returns SUM() as Decimal
+        out[r["player_id"]] = {"tests": int(r["tests"]), "points": points,
+                               "average": round(points / divisor, 1)}
     return out
 
 
