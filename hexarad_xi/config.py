@@ -35,6 +35,25 @@ MIN_BAT = 4
 MIN_BOWL = 4
 ROLES = ["BAT", "WK", "AR", "BOWL"]
 
+# Short country codes, used wherever a country is abbreviated.
+COUNTRY_ABBR = {
+    "Australia": "AUS", "India": "IND", "New Zealand": "NZ", "South Africa": "RSA", "England": "ENG",
+    "Pakistan": "PAK", "Sri Lanka": "SL", "Bangladesh": "BAN", "Zimbabwe": "ZIM", "Ireland": "IRE",
+    "Afghanistan": "AFG", "West Indies": "WI",
+}
+
+
+def country_abbr(country: str) -> str:
+    return COUNTRY_ABBR.get(country or "") or "".join(w[0] for w in (country or "?").split()).upper()[:3]
+
+
+# Flag images in static/flags (from the MIT-licensed flag-icons project).
+FLAG_CODES = {
+    "Australia": "au", "India": "in", "New Zealand": "nz", "South Africa": "za", "England": "gb-eng",
+    "Pakistan": "pk", "Sri Lanka": "lk", "Bangladesh": "bd", "Zimbabwe": "zw", "Ireland": "ie",
+    "Afghanistan": "af",
+}
+
 # --- Season maths -------------------------------------------------------------
 MIN_DIVISOR = 3          # season score = points / max(Tests played, 3)
 CAPTAIN_MULTIPLIER = 1.5

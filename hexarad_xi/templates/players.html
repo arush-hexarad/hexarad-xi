@@ -2,32 +2,38 @@
 {% block content %}
 <div class="page-head">
   <h1>Player pool</h1>
-  <p class="muted">"History" is fantasy points per Test in the run-up to the season (same scoring rules). "Season" is points ÷ max(Tests, {{ config.MIN_DIVISOR }}).</p>
+  <p class="muted">Pre-season columns use the same scoring rules on recent Tests (hover a heading for the dates). "Season" is points ÷ max(Tests, {{ config.MIN_DIVISOR }}).</p>
 </div>
 <div class="filters">
-  <input id="q" placeholder="Search players" oninput="filterRows()">
+  <input id="q" type="search" placeholder="Search players" oninput="filterRows()">
   <select id="fc" onchange="filterRows()"><option value="">All countries</option>{% for n in config.NATIONS %}<option>{{ n }}</option>{% endfor %}</select>
   <select id="fr" onchange="filterRows()"><option value="">All roles</option>{% for r in config.ROLES %}<option>{{ r }}</option>{% endfor %}</select>
-  <label class="small"><input type="checkbox" id="fa" onchange="filterRows()"> Free agents only</label>
+  <label class="small check"><input type="checkbox" id="fa" onchange="filterRows()"> Free agents only</label>
 </div>
+<div class="table-card">
 <table class="table" id="pool">
-  <thead><tr><th>Player</th><th>Role</th><th>Country</th><th>Owner</th><th class="num">History Tests</th><th class="num">History pts/Test</th><th class="num">Season Tests</th><th class="num">Season pts</th><th class="num">Season avg</th></tr></thead>
+  <thead><tr>
+    <th>Player</th><th>Role</th><th>Owner</th>
+    <th class="num"><span class="hint" title="{{ history_period() }}">Pre-season Tests</span></th>
+    <th class="num"><span class="hint" title="Fantasy points per Test. {{ history_period() }}">Pre-season pts/Test</span></th>
+    <th class="num">Season Tests</th><th class="num">Season pts</th><th class="num">Season avg</th>
+  </tr></thead>
   <tbody>
   {% for r in rows %}
   <tr data-name="{{ r.display_name|lower }}" data-country="{{ r.country }}" data-role="{{ r.role }}" data-free="{{ 0 if r.owner else 1 }}">
-    <td><a href="/players/{{ r.id }}">{{ r.display_name }}</a></td>
+    <td class="player">{{ flag(r.country) }}<a href="/players/{{ r.id }}">{{ r.display_name }}</a></td>
     <td><span class="role role-{{ r.role }}">{{ r.role }}</span></td>
-    <td>{{ r.country }}</td>
-    <td>{{ r.owner or '' }}</td>
+    <td class="small">{{ r.owner or '' }}</td>
     <td class="num">{{ r.hist_tests }}</td>
     <td class="num">{{ r.hist_avg if r.hist_avg is not none else '–' }}</td>
     <td class="num">{{ r.tests }}</td>
     <td class="num">{{ r.points }}</td>
     <td class="num"><strong>{{ '%.1f'|format(r.average) }}</strong></td>
   </tr>
-  {% else %}<tr><td colspan="9" class="muted">The pool is empty. The commissioner imports it from Cricsheet.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="8" class="muted">The pool is empty. The commissioner imports it from Cricsheet.</td></tr>{% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>

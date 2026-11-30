@@ -13,7 +13,7 @@ from tests.cricsheet_builder import build_match
 
 random.seed(7)
 NATIONS = config.NATIONS
-SQUADS = {n: [f"{n[:3].upper()} {r} {i}" for r, k in (("Bat", 6), ("Keep", 1), ("AllR", 1), ("Bowl", 5)) for i in range(1, k + 1)]
+SQUADS = {n: [f"{config.country_abbr(n)} {r} {i}" for r, k in (("Bat", 6), ("Keep", 1), ("AllR", 1), ("Bowl", 5)) for i in range(1, k + 1)]
           for n in NATIONS}
 
 
@@ -61,9 +61,10 @@ def main():
         d += timedelta(days=9)
         i += 1
     cricsheet.import_pool(conn, history)
-    names = ["Alex", "Sam", "Jordan", "Priya"]
-    for n in names:
-        conn.execute("INSERT INTO managers(name, token) VALUES (?, ?) ON CONFLICT(name) DO NOTHING", (n, secrets.token_urlsafe(8)))
+    names = {"Alex": "Nightwatchmen", "Sam": "Silly Point", "Jordan": "Third Man Walking", "Priya": "Leg Before Wicket"}
+    for n, team in names.items():
+        conn.execute("INSERT INTO managers(name, token, team_name) VALUES (?, ?, ?) ON CONFLICT(name) DO NOTHING",
+                     (n, secrets.token_urlsafe(8), team))
     draft.set_order(conn, [r["id"] for r in conn.execute("SELECT id FROM managers ORDER BY id")])
     conn.execute("UPDATE players SET role = 'WK', role_confirmed = 1 WHERE name LIKE '%Keep%'")
     conn.execute("UPDATE players SET role = 'AR', role_confirmed = 1 WHERE name LIKE '%AllR%'")

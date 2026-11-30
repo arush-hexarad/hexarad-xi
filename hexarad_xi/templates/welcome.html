@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow welcome">
+  <h1>Welcome, {{ viewer.manager.name }}</h1>
+  <p class="muted">Before you start, give your team a name. It's what everyone will see on the table and the draft board. You can change it later from your team page.</p>
+  <form method="post" action="/welcome" class="stack">
+    <label for="team">Team name</label>
+    <input id="team" name="team" maxlength="40" minlength="2" required autofocus
+           value="{{ viewer.manager.team_name or '' }}" placeholder="e.g. The Baggy Greens">
+    <button>Save and continue</button>
+  </form>
+</section>
+{% endblock %}

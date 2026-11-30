@@ -8,12 +8,11 @@
   <h2>1. Player pool <span class="muted small">{{ pool_count }} players · {{ unconfirmed }} roles unchecked</span></h2>
   <p class="small">Builds the pool from men's Tests since {{ config.POOL_HISTORY_FROM }} for {{ config.NATIONS|join(', ') }}, with each player's fantasy points per Test. Roles are guessed from the stats, so check them.</p>
   <form method="post" action="/admin/pool/import"><button>Import pool from Cricsheet</button></form>
-  <form method="post" action="/admin/upload" enctype="multipart/form-data" class="inline">
-    <input type="hidden" name="kind" value="pool">
-    <input type="file" name="file" accept=".zip,.json" required>
-    <button class="secondary">Upload Cricsheet zip for the pool</button>
-  </form>
-  <p class="small muted">Uploads are a fallback for running locally; Vercel rejects files over about 4 MB, so use the import button there.</p>
+  <details class="uploader-box">
+    <summary class="small">Or upload match files yourself</summary>
+    {% with kind = 'pool' %}{% include "_uploader.html" %}{% endwith %}
+    <p class="small muted">Unzip Cricsheet's archive and choose the folder (or select the .json files). Each file is sent separately, so the size of the folder doesn't matter; zips over 4 MB won't upload. Matches outside {{ config.POOL_HISTORY_FROM }} – {{ config.SEASON_START }} are skipped.</p>
+  </details>
   <p><a href="/admin/players">Edit roles, names and pool membership →</a></p>
 </section>
 
@@ -24,7 +23,8 @@
     <tr>
       <td class="muted">{{ m.draft_slot or '–' }}</td>
       <td>
-        <form method="post" action="/admin/managers/{{ m.id }}/rename" class="inline"><input name="name" value="{{ m.name }}" size="12"><button class="link">Rename</button></form>
+        <div class="small"><strong>{{ m.team_name or 'Team not named yet' }}</strong></div>
+        <form method="post" action="/admin/managers/{{ m.id }}/rename" class="inline"><input name="name" value="{{ m.name }}" size="12" aria-label="Manager name"><button class="link">Rename</button></form>
         <form method="post" action="/admin/managers/{{ m.id }}/new-link" class="inline"><button class="link">New link</button></form>
         {% if draft_status == 'setup' %}<form method="post" action="/admin/managers/{{ m.id }}/delete" class="inline" onsubmit="return confirm('Remove {{ m.name }}?')"><button class="link danger">Remove</button></form>{% endif %}
         <input readonly class="link-box" value="{{ base }}/join/{{ m.token }}" onclick="this.select()" aria-label="Invite link for {{ m.name }}">
@@ -61,11 +61,10 @@
   <h2>4. Scores <span class="muted small">{{ match_count }} Tests · last fetch {{ last_fetch or 'never' }}</span></h2>
   <p class="small">{% if config.ON_VERCEL %}Vercel Cron checks Cricsheet once a day{% if not config.CRON_SECRET %} <strong>(off: set CRON_SECRET)</strong>{% endif %}.{% elif config.AUTO_FETCH_HOURS > 0 %}The server checks Cricsheet every {{ config.AUTO_FETCH_HOURS|round(1) }} hours.{% else %}Automatic Cricsheet checks are off (AUTO_FETCH_HOURS=0).{% endif %} You can also fetch now, or upload a single match JSON from cricsheet.org/matches if a fetch fails (keep uploads under 4 MB on Vercel).</p>
   <form method="post" action="/admin/fetch" class="inline"><button>Fetch from Cricsheet now</button></form>
-  <form method="post" action="/admin/upload" enctype="multipart/form-data" class="inline">
-    <input type="hidden" name="kind" value="season">
-    <input type="file" name="file" accept=".zip,.json" required>
-    <button class="secondary">Upload match JSON / zip</button>
-  </form>
+  <details class="uploader-box">
+    <summary class="small">Upload season match files</summary>
+    {% with kind = 'season' %}{% include "_uploader.html" %}{% endwith %}
+  </details>
   <p class="small">Captains: {{ 'reopened by you' if lock_override == 'unlocked' else 'lock automatically on ' ~ config.SEASON_START.strftime('%-d %b') }}.
   {% if lock_override == 'unlocked' %}<form method="post" action="/admin/captains/lock" class="inline"><button class="link">Re-lock</button></form>
   {% else %}<form method="post" action="/admin/captains/unlock" class="inline"><button class="link">Reopen captain changes</button></form>{% endif %}</p>
@@ -93,3 +92,4 @@
   <ul class="log small">{% for l in logs %}<li><span class="muted">{{ l.at }}</span> {{ l.message }}</li>{% else %}<li class="muted">Nothing yet.</li>{% endfor %}</ul>
 </section>
 {% endblock %}
+{% block scripts %}<script src="/static/admin.js"></script>{% endblock %}

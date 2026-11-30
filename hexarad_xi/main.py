@@ -9,10 +9,13 @@ import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from datetime import timedelta
+
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 
 from . import config, cricsheet, db, draft, league, squad_rules
 from .scoring import CATEGORIES
@@ -20,6 +23,27 @@ from .scoring import CATEGORIES
 log = logging.getLogger("hexarad_xi")
 HERE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=HERE / "templates")
+
+
+def flag(country: str, size: int = 18) -> Markup:
+    """Small flag image for a country, or its short code (e.g. RSA) if we have no flag for it."""
+    code = config.FLAG_CODES.get(country or "")
+    if not code:
+        return Markup('<span class="flag flag-text" title="{0}">{1}</span>').format(country, config.country_abbr(country))
+    return Markup('<img class="flag" src="/static/flags/{0}.svg" alt="{1}" title="{1}" width="{2}" '
+                  'height="{3}">').format(code, country, size, round(size * 0.75))
+
+
+def team_name(manager) -> str:
+    return (manager["team_name"] if manager and manager["team_name"] else None) or (manager["name"] if manager else "")
+
+
+def history_period() -> str:
+    end = config.SEASON_START - timedelta(days=1)
+    return f"Men's Tests from {config.POOL_HISTORY_FROM:%-d %b %Y} to {end:%-d %b %Y}"
+
+
+templates.env.globals.update(flag=flag, team_name=team_name, history_period=history_period)
 MANAGER_COOKIE = "hxi_manager"
 ADMIN_COOKIE = "hxi_admin"
 COOKIE_ARGS = {"httponly": True, "samesite": "lax", "max_age": 60 * 60 * 24 * 200}
@@ -122,6 +146,9 @@ async def unauthorised(request: Request, exc):
 
 
 def render(request, name, viewer, conn, **ctx):
+    # First visit: a manager names their team before anything else.
+    if viewer.manager is not None and not viewer.manager["team_name"] and name != "welcome.html":
+        return RedirectResponse("/welcome", status_code=303)
     ctx.update(config=config, viewer=viewer, draft_status=draft.status(conn),
                flash=request.query_params.get("msg"), error=request.query_params.get("err"))
     return templates.TemplateResponse(request, name, ctx)
@@ -140,9 +167,49 @@ def join(token: str, conn=Depends(get_conn)):
     m = conn.execute("SELECT * FROM managers WHERE token = ?", (token,)).fetchone()
     if not m:
         raise HTTPException(404, "That invite link isn't valid. Ask the commissioner for a new one.")
-    resp = back("/", msg=f"Signed in as {m['name']}")
+    resp = back("/", msg=f"Signed in as {m['name']}") if m["team_name"] else RedirectResponse("/welcome", 303)
     resp.set_cookie(MANAGER_COOKIE, token, **COOKIE_ARGS)
     return resp
+
+
+@app.get("/welcome", response_class=HTMLResponse)
+def welcome(request: Request, viewer=Depends(require_viewer), conn=Depends(get_conn)):
+    if viewer.manager is None:
+        return back("/")
+    return render(request, "welcome.html", viewer, conn)
+
+
+def _save_team_name(conn, manager_id: int, raw: str) -> str | None:
+    """Returns an error message, or None on success."""
+    name = " ".join(raw.split())
+    if not 2 <= len(name) <= 40:
+        return "Team names need 2 to 40 characters."
+    clash = conn.execute("SELECT 1 FROM managers WHERE LOWER(team_name) = LOWER(?) AND id <> ?",
+                         (name, manager_id)).fetchone()
+    if clash:
+        return f"Another team is already called {name}."
+    with db.transaction(conn):
+        old = conn.execute("SELECT name, team_name FROM managers WHERE id = ?", (manager_id,)).fetchone()
+        conn.execute("UPDATE managers SET team_name = ? WHERE id = ?", (name, manager_id))
+        db.log(conn, f"{old['name']} named their team {name}" if not old["team_name"]
+               else f"{old['name']} renamed {old['team_name']} to {name}")
+    return None
+
+
+@app.post("/welcome")
+def welcome_save(team: str = Form(...), viewer=Depends(require_viewer), conn=Depends(get_conn)):
+    if viewer.manager is None:
+        return back("/")
+    err = _save_team_name(conn, viewer.manager["id"], team)
+    return back("/welcome", err=err) if err else back("/", msg=f"Welcome to the league, {' '.join(team.split())}!")
+
+
+@app.post("/team/{manager_id}/name")
+def rename_team(manager_id: int, team: str = Form(...), viewer=Depends(require_viewer), conn=Depends(get_conn)):
+    if not viewer.admin and (not viewer.manager or viewer.manager["id"] != manager_id):
+        raise HTTPException(403)
+    err = _save_team_name(conn, manager_id, team)
+    return back(f"/team/{manager_id}", err=err, msg=None if err else "Team name saved")
 
 
 @app.get("/admin/login")
@@ -228,25 +295,33 @@ def player(request: Request, player_id: str, viewer=Depends(require_viewer), con
                   owner=league.owners(conn).get(player_id), categories=CATEGORIES)
 
 
-@app.get("/matches", response_class=HTMLResponse)
-def matches(request: Request, viewer=Depends(require_viewer), conn=Depends(get_conn)):
-    rows = conn.execute("SELECT * FROM matches ORDER BY start_date").fetchall()
-    return render(request, "matches.html", viewer, conn, rows=rows)
-
-
-@app.get("/matches/{match_id}", response_class=HTMLResponse)
-def match(request: Request, match_id: str, viewer=Depends(require_viewer), conn=Depends(get_conn)):
-    m = conn.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()
-    if not m:
-        raise HTTPException(404)
-    owners = league.owners(conn)
+def _match_rows(conn, match_id: str, owners: dict) -> list[dict]:
     rows = []
     for r in conn.execute("SELECT ms.*, p.display_name FROM match_scores ms LEFT JOIN players p ON p.id = ms.player_id "
                           "WHERE match_id = ? ORDER BY total DESC", (match_id,)).fetchall():
         d = json.loads(r["detail"])
         rows.append({**d, "display_name": r["display_name"] or d["name"], "owner": owners.get(r["player_id"])})
-    notes = [n for r in rows for n in r["notes"]]
-    return render(request, "match.html", viewer, conn, m=m, rows=rows, categories=CATEGORIES, notes=notes)
+    return rows
+
+
+@app.get("/results", response_class=HTMLResponse)
+def results(request: Request, viewer=Depends(require_viewer), conn=Depends(get_conn)):
+    owners = league.owners(conn)
+    matches = []
+    for m in conn.execute("SELECT * FROM matches ORDER BY start_date DESC").fetchall():
+        rows = _match_rows(conn, m["id"], owners)
+        matches.append({"m": m, "rows": rows, "notes": [n for r in rows for n in r["notes"]]})
+    return render(request, "results.html", viewer, conn, matches=matches, categories=CATEGORIES)
+
+
+@app.get("/matches")
+def matches_redirect():
+    return RedirectResponse("/results", status_code=301)
+
+
+@app.get("/matches/{match_id}")
+def match_redirect(match_id: str):
+    return RedirectResponse(f"/results#m-{match_id}", status_code=301)
 
 
 @app.get("/rules", response_class=HTMLResponse)
@@ -281,8 +356,9 @@ def draft_state(viewer=Depends(require_viewer), conn=Depends(get_conn)):
     clock_roles = draft.squad_roles(conn, on_clock["id"]) if on_clock else []
     return {
         "status": draft.status(conn),
-        "managers": [{"id": m["id"], "name": m["name"], "slot": m["draft_slot"]} for m in order],
-        "on_clock": {"id": on_clock["id"], "name": on_clock["name"]} if on_clock else None,
+        "managers": [{"id": m["id"], "name": m["name"], "team": team_name(m), "slot": m["draft_slot"]}
+                     for m in order],
+        "on_clock": {"id": on_clock["id"], "name": on_clock["name"], "team": team_name(on_clock)} if on_clock else None,
         "pick_no": pick_no, "round": rnd, "rounds": config.SQUAD_SIZE,
         "total_picks": draft.total_picks(conn),
         "picks": [{"pick_no": r["pick_no"], "manager_id": r["manager_id"], "player_id": r["player_id"],
@@ -438,6 +514,30 @@ async def upload(kind: str = Form(...), file: UploadFile = File(...), viewer=Dep
     return back("/admin", msg=msg)
 
 
+@app.post("/admin/upload-one")
+async def upload_one(kind: str = Form(...), file: UploadFile = File(...), viewer=Depends(require_admin),
+                     conn=Depends(get_conn)):
+    """One file per request, so browsers can send a whole folder within Vercel's ~4 MB request limit."""
+    data = await file.read()
+    name = file.filename or ""
+    try:
+        reader = cricsheet.pool_matches if kind == "pool" else cricsheet.season_matches
+        matches = list(reader(data, name.rsplit("/", 1)[-1]))
+    except Exception as e:
+        return JSONResponse({"file": name, "error": f"not a Cricsheet match file ({e})"}, status_code=400)
+    if kind == "pool":
+        r = cricsheet.add_history(conn, matches)
+        return {"file": name, "used": r["tests"], "skipped": r["skipped"]}
+    r = cricsheet.ingest_season(conn, matches)
+    return {"file": name, "used": len(r["matches"]), "skipped": len(matches) - len(r["matches"]),
+            "new_players": r["new_players"]}
+
+
+@app.post("/admin/pool/rebuild")
+def pool_rebuild(viewer=Depends(require_admin), conn=Depends(get_conn)):
+    return cricsheet.rebuild_pool(conn)
+
+
 @app.post("/admin/fetch")
 def fetch_now(viewer=Depends(require_admin), conn=Depends(get_conn)):
     try:
@@ -453,7 +553,7 @@ def delete_match(match_id: str, viewer=Depends(require_admin), conn=Depends(get_
         conn.execute("DELETE FROM match_scores WHERE match_id = ?", (match_id,))
         conn.execute("DELETE FROM matches WHERE id = ?", (match_id,))
         db.log(conn, f"Match {match_id} removed")
-    return back("/matches", msg="Match removed")
+    return back("/results", msg="Match removed")
 
 
 @app.post("/admin/squads/release")

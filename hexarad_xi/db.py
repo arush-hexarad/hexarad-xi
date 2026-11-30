@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS managers (
     name TEXT NOT NULL UNIQUE,
     token TEXT NOT NULL UNIQUE,
     draft_slot INTEGER,               -- 1..N, order in round 1
-    captain_id TEXT REFERENCES players(id)
+    captain_id TEXT REFERENCES players(id),
+    team_name TEXT                    -- chosen by the manager on first sign-in
 );
 CREATE TABLE IF NOT EXISTS picks (
     pick_no INTEGER PRIMARY KEY,      -- 1-based overall pick number
@@ -62,6 +63,20 @@ CREATE TABLE IF NOT EXISTS match_scores (
     detail TEXT NOT NULL,             -- JSON breakdown
     PRIMARY KEY (match_id, player_id)
 );
+CREATE TABLE IF NOT EXISTS hist_scores (   -- pre-season Tests, for the draft-room history
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    team TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    runs INTEGER NOT NULL,
+    wickets INTEGER NOT NULL,
+    balls INTEGER NOT NULL,
+    catches INTEGER NOT NULL,
+    stumpings INTEGER NOT NULL,
+    PRIMARY KEY (match_id, player_id)
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -76,6 +91,9 @@ CREATE TABLE IF NOT EXISTS log (
 SQLITE = {"serial": "INTEGER PRIMARY KEY AUTOINCREMENT", "now": "(datetime('now'))"}
 POSTGRES = {"serial": "SERIAL PRIMARY KEY",
             "now": "(to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))"}
+
+# Columns added after the first release: (table, column, type). Applied on connect.
+MIGRATIONS = [("managers", "team_name", "TEXT")]
 
 _pg_schema_ready: set[str] = set()
 
@@ -141,6 +159,10 @@ def _connect_sqlite(path) -> Connection:
     raw.execute("PRAGMA foreign_keys = ON")
     raw.execute("PRAGMA journal_mode = WAL")
     raw.executescript(TABLES.format(**SQLITE))
+    for table, column, ctype in MIGRATIONS:
+        cols = {r[1] for r in raw.execute(f"PRAGMA table_info({table})").fetchall()}
+        if column not in cols:
+            raw.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ctype}")
     return Connection(raw, "sqlite")
 
 
@@ -159,6 +181,8 @@ def _connect_postgres(url: str) -> Connection:
                 body = "\n".join(line.split("--")[0] for line in stmt.splitlines()).strip()
                 if body:
                     raw.execute(body)
+            for table, column, ctype in MIGRATIONS:
+                raw.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {ctype}")
         _pg_schema_ready.add(url)
     return conn
 

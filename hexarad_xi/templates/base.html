@@ -7,21 +7,22 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+{% set path = request.url.path %}
 <header class="top">
   <div class="wrap top-inner">
-    <a class="brand" href="/"><span class="ball"></span>{{ config.LEAGUE_NAME }}</a>
+    <a class="brand" href="/"><span class="ball" aria-hidden="true"></span>{{ config.LEAGUE_NAME }}</a>
     {% if viewer.ok %}
     <nav>
-      <a href="/">Table</a>
-      <a href="/draft">Draft{% if draft_status == 'live' %} <span class="dot"></span>{% endif %}</a>
-      <a href="/players">Players</a>
-      <a href="/matches">Tests</a>
-      <a href="/rules">Rules</a>
-      {% if viewer.admin %}<a href="/admin">Admin</a>{% endif %}
+      <a href="/" class="{{ 'active' if path == '/' }}">Table</a>
+      <a href="/players" class="{{ 'active' if path.startswith('/players') }}">Players</a>
+      <a href="/results" class="{{ 'active' if path.startswith('/results') or path.startswith('/matches') }}">Results</a>
+      <a href="/rules" class="{{ 'active' if path.startswith('/rules') }}">Rules</a>
+      {% if viewer.admin %}<a href="/admin" class="{{ 'active' if path.startswith('/admin') }}">Admin</a>{% endif %}
     </nav>
     <div class="who">
-      {% if viewer.manager %}<a href="/team/{{ viewer.manager.id }}">{{ viewer.manager.name }}</a>{% endif %}
-      {% if viewer.admin %}<span class="tag">commissioner</span>{% endif %}
+      <a href="/draft" class="draft-btn {{ 'active' if path.startswith('/draft') }}">{% if draft_status == 'live' %}<span class="dot" title="Draft is live"></span>{% endif %}Draft{% if draft_status == 'live' %} room{% endif %}</a>
+      {% if viewer.manager %}<a href="/team/{{ viewer.manager.id }}" class="my-team">{{ team_name(viewer.manager) }}</a>{% endif %}
+      {% if viewer.admin %}<span class="tag">Commissioner</span>{% endif %}
       <a class="muted" href="/logout">Sign out</a>
     </div>
     {% endif %}
@@ -32,7 +33,6 @@
   {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>
-<footer class="wrap muted small">Test season {{ config.SEASON_START.strftime('%-d %b %Y') }} – {{ config.SEASON_END.strftime('%-d %b %Y') }} · Data: <a href="https://cricsheet.org">Cricsheet</a></footer>
 {% block scripts %}{% endblock %}
 </body>
 </html>
