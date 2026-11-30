@@ -6,12 +6,7 @@
   --bat: #2f5ea8; --bowl: #b03a3a; --ar: #7a4fa3; --wk: #9a6a00;
   --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
   --radius: 12px;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #111317; --card: #1a1d23; --ink: #e8eaee; --muted: #9aa1ad; --line: #2b3038; --head: #1f232a;
-    --accent: #6cc391; --accent-ink: #06170e; --accent-soft: #17301f;
-    --ok-bg: #16281c; --ok-ink: #8fd6a3; --err-bg: #2e2117; --err-ink: #f3b98a; --danger: #f07167;
-    --bat: #82a8e8; --bowl: #ec8f8f; --ar: #bd9be0; --wk: #e2b552; --shadow: none; }
+  color-scheme: light;  /* always the light design, even when the computer is in dark mode */
 }
 * { box-sizing: border-box; }
 html, body { overflow-x: hidden; }
