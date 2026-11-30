@@ -65,7 +65,7 @@ def test_cron_endpoint_requires_secret(conn, monkeypatch):
     assert client.get("/cron/fetch").status_code == 403
     r = client.get("/cron/fetch", headers={"Authorization": "Bearer s3cret"})
     assert r.status_code == 200 and r.json()["matches"] == ["1525661"]
-    assert "322" in client.get("/matches/1525661", cookies={"hxi_admin": "test-admin"}).text
+    assert "322" in client.get("/results", cookies={"hxi_admin": "test-admin"}).text
 
 
 def test_one_file_at_a_time_upload_builds_pool(conn, monkeypatch):

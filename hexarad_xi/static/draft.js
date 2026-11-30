@@ -2,6 +2,9 @@
 const el = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state = null, busy = false, lastPickCount = -1;
+const flag = c => window.FLAGS && window.FLAGS[c]
+  ? `<img class="flag" src="/static/flags/${window.FLAGS[c]}.svg" alt="${esc(c)}" title="${esc(c)}" width="18" height="14">`
+  : `<span class="flag flag-text" title="${esc(c)}">${esc((c || '?').split(' ').map(w => w[0]).join(''))}</span>`;
 
 async function load() {
   try {
@@ -30,7 +33,7 @@ function render() {
     clock.className = 'clock' + (mine ? ' you' : '');
     clock.innerHTML = `${s.status === 'paused' ? '<span class="tag">paused</span> ' : ''}
       Pick <strong>${s.pick_no}</strong> of ${s.total_picks} · Round ${s.round} of ${s.rounds} ·
-      On the clock: <strong>${esc(s.on_clock.name)}</strong>${mine ? ' (you!)' : ''}
+      On the clock: <strong>${esc(s.on_clock.team)}</strong> <span class="muted">(${esc(s.on_clock.name)})</span>${mine ? ' · <strong>your pick!</strong>' : ''}
       ${s.admin && !mine ? '<span class="muted small"> (as commissioner you can pick for them)</span>' : ''}`;
     if (mine && s.picks.length !== lastPickCount && lastPickCount !== -1) document.title = 'Your pick! · Draft';
     else if (!mine) document.title = 'Draft';
@@ -46,18 +49,18 @@ function renderPool() {
   el('pool').querySelector('tbody').innerHTML = rows.slice(0, 300).map(p => {
     const ok = pickable && allowed.has(p.role);
     const title = pickable && !ok ? `title="A ${p.role} now would break the squad minimums"` : '';
-    return `<tr><td>${esc(p.name)}</td><td><span class="role role-${p.role}">${p.role}</span></td><td>${esc(p.country)}</td>
+    return `<tr><td class="player">${flag(p.country)}${esc(p.name)}</td><td><span class="role role-${p.role}">${p.role}</span></td>
       <td class="num hide-sm">${p.tests || ''}</td><td class="num hide-sm">${p.runs || ''}</td><td class="num hide-sm">${p.wickets || ''}</td>
       <td class="num"><strong>${p.avg ?? '–'}</strong></td>
       <td>${pickable ? `<button class="small" ${ok ? '' : 'disabled'} ${title} onclick="pick('${esc(p.id)}', '${esc(p.name).replace(/'/g, '')}')">Pick</button>` : ''}</td></tr>`;
-  }).join('') || '<tr><td colspan="8" class="muted">No players match.</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="muted">No players match.</td></tr>';
 }
 
 function renderBoard() {
   const s = state, ms = s.managers, n = ms.length;
   if (!n) { el('board').innerHTML = ''; return; }
   const byPick = Object.fromEntries(s.picks.map(p => [p.pick_no, p]));
-  let html = '<thead><tr><th>Rd</th>' + ms.map(m => `<th>${esc(m.name)}</th>`).join('') + '</tr></thead><tbody>';
+  let html = '<thead><tr><th>Rd</th>' + ms.map(m => `<th title="${esc(m.name)}">${esc(m.team)}</th>`).join('') + '</tr></thead><tbody>';
   for (let rd = 1; rd <= s.rounds; rd++) {
     html += `<tr><td class="muted">${rd}${rd % 2 ? '→' : '←'}</td>`;
     for (let i = 0; i < n; i++) {
@@ -65,7 +68,7 @@ function renderBoard() {
       const pickNo = (rd - 1) * n + pos + 1;
       const p = byPick[pickNo];
       const now = pickNo === s.pick_no && s.status !== 'done';
-      html += `<td class="${now ? 'now' : ''}">${p ? `<span class="role role-${p.role}">${p.role}</span> ${esc(p.name)}` : (now ? '…' : '')}</td>`;
+      html += `<td class="${now ? 'now' : ''}">${p ? `${flag(p.country)}${esc(p.name)} <span class="role role-${p.role}">${p.role}</span>` : (now ? '…' : '')}</td>`;
     }
     html += '</tr>';
   }
@@ -80,7 +83,7 @@ function renderMine() {
   el('mine').innerHTML = `<h3>Your squad (${picks.length}/${s.rounds})</h3>
     <p class="small">WK ${count('WK')}/${s.mins.WK} · BAT ${count('BAT')}/${s.mins.BAT} · BOWL ${count('BOWL')}/${s.mins.BOWL} · AR ${count('AR')} (fills either)
     ${s.my_shortfall ? `<br><span class="muted">Still need at least ${s.my_shortfall} specific role pick(s).</span>` : ''}</p>
-    <ol class="small">${picks.map(p => `<li>${esc(p.name)} <span class="muted">${p.role} · ${esc(p.country)}</span></li>`).join('')}</ol>`;
+    <ol class="small squad-list">${picks.map(p => `<li>${flag(p.country)}${esc(p.name)} <span class="role role-${p.role}">${p.role}</span></li>`).join('')}</ol>`;
 }
 
 async function pick(id, name) {

@@ -35,6 +35,13 @@ MIN_BAT = 4
 MIN_BOWL = 4
 ROLES = ["BAT", "WK", "AR", "BOWL"]
 
+# Flag images in static/flags (from the MIT-licensed flag-icons project).
+FLAG_CODES = {
+    "Australia": "au", "India": "in", "New Zealand": "nz", "South Africa": "za", "England": "gb-eng",
+    "Pakistan": "pk", "Sri Lanka": "lk", "Bangladesh": "bd", "Zimbabwe": "zw", "Ireland": "ie",
+    "Afghanistan": "af",
+}
+
 # --- Season maths -------------------------------------------------------------
 MIN_DIVISOR = 3          # season score = points / max(Tests played, 3)
 CAPTAIN_MULTIPLIER = 1.5

@@ -61,9 +61,10 @@ def main():
         d += timedelta(days=9)
         i += 1
     cricsheet.import_pool(conn, history)
-    names = ["Alex", "Sam", "Jordan", "Priya"]
-    for n in names:
-        conn.execute("INSERT INTO managers(name, token) VALUES (?, ?) ON CONFLICT(name) DO NOTHING", (n, secrets.token_urlsafe(8)))
+    names = {"Alex": "Nightwatchmen", "Sam": "Silly Point", "Jordan": "Third Man Walking", "Priya": "Leg Before Wicket"}
+    for n, team in names.items():
+        conn.execute("INSERT INTO managers(name, token, team_name) VALUES (?, ?, ?) ON CONFLICT(name) DO NOTHING",
+                     (n, secrets.token_urlsafe(8), team))
     draft.set_order(conn, [r["id"] for r in conn.execute("SELECT id FROM managers ORDER BY id")])
     conn.execute("UPDATE players SET role = 'WK', role_confirmed = 1 WHERE name LIKE '%Keep%'")
     conn.execute("UPDATE players SET role = 'AR', role_confirmed = 1 WHERE name LIKE '%AllR%'")

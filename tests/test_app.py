@@ -48,10 +48,19 @@ def test_end_to_end(client, monkeypatch):
     conn.close()
 
     alice, bob = TestClient(main.app), TestClient(main.app)
-    alice.get(f"/join/{tokens['Alice']}")
+    r = alice.get(f"/join/{tokens['Alice']}")
+    assert "Team name" in r.text                      # first visit asks for a team name
+    assert "Team name" in alice.get("/").text          # ...and keeps asking until it's set
+    r = alice.post("/welcome", data={"team": "  Baggy   Greens "})
+    assert "Welcome to the league, Baggy Greens" in r.text
     bob.get(f"/join/{tokens['Bob']}")
+    assert "already called" in bob.post("/welcome", data={"team": "baggy greens"}).text
+    assert "need 2 to 40" in bob.post("/welcome", data={"team": "x"}).text
+    bob.post("/welcome", data={"team": "Proteas Fan Club"})
+    assert "Baggy Greens" in bob.get("/").text and "Proteas Fan Club" in bob.get("/").text
     state = alice.get("/api/draft").json()
     assert state["on_clock"]["name"] == "Alice" and state["me"] is not None
+    assert state["on_clock"]["team"] == "Baggy Greens"
 
     r = bob.post("/api/draft/pick", json={"player_id": pool["Harmer"]})
     assert r.status_code == 400 and "Alice" in r.json()["error"]
@@ -75,8 +84,13 @@ def test_end_to_end(client, monkeypatch):
 
     board = alice.get("/")
     assert board.status_code == 200 and "Alice" in board.text
-    for path in ["/players", f"/players/{pool['Harmer']}", "/matches", "/matches/1525661", f"/team/{me}",
+    for path in ["/players", f"/players/{pool['Harmer']}", "/results", "/matches", "/results", f"/team/{me}",
                  "/draft", "/rules", "/admin/players"]:
         assert client.get(path).status_code == 200, path
     assert alice.get("/admin").status_code == 403
-    assert "322" in client.get("/matches/1525661").text
+    assert "322" in client.get("/results").text
+    assert client.get("/matches/1525661", follow_redirects=False).headers["location"] == "/results#m-1525661"
+    r = alice.post(f"/team/{me}/name", data={"team": "Green & Gold"})
+    assert "Team name saved" in r.text
+    assert bob.post(f"/team/{me}/name", data={"team": "Hijacked"}).status_code == 403
+    assert "/static/flags/za.svg" in client.get("/players").text

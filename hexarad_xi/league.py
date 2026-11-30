@@ -60,5 +60,6 @@ def leaderboard(conn) -> list[dict]:
 
 
 def owners(conn) -> dict[str, str]:
-    rows = conn.execute("SELECT s.player_id, m.name FROM squads s JOIN managers m ON m.id = s.manager_id").fetchall()
-    return {r["player_id"]: r["name"] for r in rows}
+    rows = conn.execute("SELECT s.player_id, m.name, m.team_name FROM squads s "
+                        "JOIN managers m ON m.id = s.manager_id").fetchall()
+    return {r["player_id"]: r["team_name"] or r["name"] for r in rows}
