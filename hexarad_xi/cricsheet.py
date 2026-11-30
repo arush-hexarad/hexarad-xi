@@ -6,7 +6,6 @@ import re
 import json
 import urllib.request
 import zipfile
-from collections import defaultdict
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -92,66 +91,77 @@ def guess_role(stats: dict) -> str:
     return "BAT"
 
 
-def _empty_stats():
-    return {"tests": 0, "points": 0, "runs": 0, "wickets": 0, "balls": 0, "catches": 0,
-            "stumpings": 0, "name": "", "country": "", "last_date": ""}
+def add_history(conn, matches: Iterable[tuple[str, dict]]) -> dict:
+    """Store per-player scores for pre-season Tests (POOL_HISTORY_FROM to SEASON_START).
 
-
-def _accumulate(stats, pm, date_str):
-    s = stats[pm.player_id]
-    s["tests"] += 1
-    s["points"] += pm.total
-    s["runs"] += sum(pm.runs)
-    s["wickets"] += sum(pm.wickets)
-    s["balls"] += pm.balls_bowled
-    s["catches"] += pm.catches
-    s["stumpings"] += pm.stumpings
-    if date_str >= s["last_date"]:
-        s["last_date"] = date_str
-        s["name"] = pm.name
-        s["country"] = pm.team
-
-
-def import_pool(conn, matches: Iterable[tuple[str, dict]]) -> dict:
-    """Build/refresh the player pool from Tests between POOL_HISTORY_FROM and SEASON_START.
-
-    Existing display names and confirmed roles are kept; only stats and guesses refresh.
+    Re-adding a match replaces it, so files can be uploaded in any order or more than once.
+    Call rebuild_pool() afterwards to refresh the player pool.
     """
-    stats = defaultdict(_empty_stats)
-    used = 0
-    for _, m in matches:
+    used = skipped = 0
+    for mid, m in matches:
         info = m.get("info", {})
-        if info.get("match_type") != "Test" or info.get("gender") != "male":
-            continue
         first = (info.get("dates") or [""])[0]
-        if not (config.POOL_HISTORY_FROM.isoformat() <= first < config.SEASON_START.isoformat()):
+        if (info.get("match_type") != "Test" or info.get("gender") != "male"
+                or not (config.POOL_HISTORY_FROM.isoformat() <= first < config.SEASON_START.isoformat())
+                or not any(t in config.NATIONS for t in info.get("teams", []))):
+            skipped += 1
             continue
-        if not any(t in config.NATIONS for t in info.get("teams", [])):
-            continue
+        rows = [pm for pm in score_match(m).values() if pm.team in config.NATIONS]
+        with db.transaction(conn):
+            conn.execute("DELETE FROM hist_scores WHERE match_id = ?", (mid,))
+            for pm in rows:
+                conn.execute(
+                    "INSERT INTO hist_scores(match_id, player_id, name, team, start_date, total, runs, wickets, "
+                    "balls, catches, stumpings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (mid, pm.player_id, pm.name, pm.team, first, pm.total, sum(pm.runs), sum(pm.wickets),
+                     pm.balls_bowled, pm.catches, pm.stumpings))
         used += 1
-        for pm in score_match(m).values():
-            if pm.team in config.NATIONS:
-                _accumulate(stats, pm, first)
+    return {"tests": used, "skipped": skipped}
 
+
+def rebuild_pool(conn) -> dict:
+    """Recompute every player's pre-season stats from hist_scores and add new players.
+
+    Display names and roles the commissioner has confirmed are kept.
+    """
+    window = (config.POOL_HISTORY_FROM.isoformat(), config.SEASON_START.isoformat())
+    agg = conn.execute(
+        "SELECT player_id, COUNT(*) AS tests, SUM(total) AS points, SUM(runs) AS runs, SUM(wickets) AS wickets, "
+        "SUM(balls) AS balls, SUM(catches) AS catches, SUM(stumpings) AS stumpings FROM hist_scores "
+        "WHERE start_date >= ? AND start_date < ? GROUP BY player_id", window).fetchall()
+    latest = {}
+    for r in conn.execute("SELECT player_id, name, team FROM hist_scores WHERE start_date >= ? AND start_date < ? "
+                          "ORDER BY start_date", window).fetchall():
+        latest[r["player_id"]] = r  # last one wins = most recent Test
     added = updated = 0
     with db.transaction(conn):
-        for pid, s in stats.items():
-            row = conn.execute("SELECT * FROM players WHERE id = ?", (pid,)).fetchone()
+        for a in agg:
+            s = {k: int(a[k] or 0) for k in ("tests", "points", "runs", "wickets", "balls", "catches", "stumpings")}
+            pid, name, team = a["player_id"], latest[a["player_id"]]["name"], latest[a["player_id"]]["team"]
             role = guess_role(s)
-            if row is None:
+            if conn.execute("SELECT 1 FROM players WHERE id = ?", (pid,)).fetchone() is None:
                 conn.execute(
                     "INSERT INTO players(id, name, display_name, country, role, hist_tests, hist_points, "
                     "hist_runs, hist_wickets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (pid, s["name"], s["name"], s["country"], role, s["tests"], s["points"], s["runs"], s["wickets"]))
+                    (pid, name, name, team, role, s["tests"], s["points"], s["runs"], s["wickets"]))
                 added += 1
             else:
                 conn.execute(
                     "UPDATE players SET name = ?, country = ?, hist_tests = ?, hist_points = ?, hist_runs = ?, "
                     "hist_wickets = ?, role = CASE WHEN role_confirmed = 1 THEN role ELSE ? END WHERE id = ?",
-                    (s["name"], s["country"], s["tests"], s["points"], s["runs"], s["wickets"], role, pid))
+                    (name, team, s["tests"], s["points"], s["runs"], s["wickets"], role, pid))
                 updated += 1
-        db.log(conn, f"Pool import: {used} Tests read, {added} players added, {updated} refreshed")
-    return {"tests": used, "added": added, "updated": updated}
+        tests = conn.execute("SELECT COUNT(DISTINCT match_id) FROM hist_scores WHERE start_date >= ? AND start_date < ?",
+                             window).fetchone()[0]
+        db.log(conn, f"Player pool rebuilt from {tests} pre-season Tests: {added} players added, {updated} refreshed")
+    return {"added": added, "updated": updated, "pool_tests": int(tests)}
+
+
+def import_pool(conn, matches: Iterable[tuple[str, dict]]) -> dict:
+    """Add pre-season Tests to the history, then rebuild the pool."""
+    h = add_history(conn, matches)
+    r = rebuild_pool(conn)
+    return {"tests": h["tests"], "added": r["added"], "updated": r["updated"]}
 
 
 def ingest_season(conn, matches: Iterable[tuple[str, dict]], *, force_ids: set[str] = frozenset()) -> dict:

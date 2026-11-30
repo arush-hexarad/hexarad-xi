@@ -66,3 +66,24 @@ def test_cron_endpoint_requires_secret(conn, monkeypatch):
     r = client.get("/cron/fetch", headers={"Authorization": "Bearer s3cret"})
     assert r.status_code == 200 and r.json()["matches"] == ["1525661"]
     assert "322" in client.get("/matches/1525661", cookies={"hxi_admin": "test-admin"}).text
+
+
+def test_one_file_at_a_time_upload_builds_pool(conn, monkeypatch):
+    monkeypatch.setattr(config, "POOL_HISTORY_FROM", date(2026, 1, 1))
+    monkeypatch.setattr(config, "SEASON_START", date(2026, 12, 1))
+    client = TestClient(main.app, cookies={"hxi_admin": "test-admin"})
+    match = json.dumps(cape_town_2026()).encode()
+    old = cape_town_2026()
+    old["info"]["dates"] = ["2024-01-01"]
+    for name, body in [("tests/1525661.json", match), ("tests/999.json", match),
+                       ("tests/1525661.json", match), ("tests/old.json", json.dumps(old).encode())]:
+        r = client.post("/admin/upload-one", data={"kind": "pool"}, files={"file": (name, body)})
+        assert r.status_code == 200, r.text
+    assert r.json() == {"file": "tests/old.json", "used": 0, "skipped": 1}
+    assert client.post("/admin/upload-one", data={"kind": "pool"},
+                       files={"file": ("bad.json", b"not json")}).status_code == 400
+    r = client.post("/admin/pool/rebuild").json()
+    assert r == {"added": 22, "updated": 0, "pool_tests": 2}   # duplicate upload replaced, old match skipped
+    row = conn.execute("SELECT hist_tests, hist_points FROM players WHERE display_name = 'Harmer'").fetchone()
+    assert (row["hist_tests"], row["hist_points"]) == (2, 644)
+    assert "Upload" in client.get("/admin").text

@@ -438,6 +438,30 @@ async def upload(kind: str = Form(...), file: UploadFile = File(...), viewer=Dep
     return back("/admin", msg=msg)
 
 
+@app.post("/admin/upload-one")
+async def upload_one(kind: str = Form(...), file: UploadFile = File(...), viewer=Depends(require_admin),
+                     conn=Depends(get_conn)):
+    """One file per request, so browsers can send a whole folder within Vercel's ~4 MB request limit."""
+    data = await file.read()
+    name = file.filename or ""
+    try:
+        reader = cricsheet.pool_matches if kind == "pool" else cricsheet.season_matches
+        matches = list(reader(data, name.rsplit("/", 1)[-1]))
+    except Exception as e:
+        return JSONResponse({"file": name, "error": f"not a Cricsheet match file ({e})"}, status_code=400)
+    if kind == "pool":
+        r = cricsheet.add_history(conn, matches)
+        return {"file": name, "used": r["tests"], "skipped": r["skipped"]}
+    r = cricsheet.ingest_season(conn, matches)
+    return {"file": name, "used": len(r["matches"]), "skipped": len(matches) - len(r["matches"]),
+            "new_players": r["new_players"]}
+
+
+@app.post("/admin/pool/rebuild")
+def pool_rebuild(viewer=Depends(require_admin), conn=Depends(get_conn)):
+    return cricsheet.rebuild_pool(conn)
+
+
 @app.post("/admin/fetch")
 def fetch_now(viewer=Depends(require_admin), conn=Depends(get_conn)):
     try:

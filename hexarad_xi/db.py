@@ -62,6 +62,20 @@ CREATE TABLE IF NOT EXISTS match_scores (
     detail TEXT NOT NULL,             -- JSON breakdown
     PRIMARY KEY (match_id, player_id)
 );
+CREATE TABLE IF NOT EXISTS hist_scores (   -- pre-season Tests, for the draft-room history
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    team TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    runs INTEGER NOT NULL,
+    wickets INTEGER NOT NULL,
+    balls INTEGER NOT NULL,
+    catches INTEGER NOT NULL,
+    stumpings INTEGER NOT NULL,
+    PRIMARY KEY (match_id, player_id)
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
