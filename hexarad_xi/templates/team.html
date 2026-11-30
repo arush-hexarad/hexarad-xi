@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ entry.manager.name }} <span class="muted">· {{ '%.1f'|format(entry.total) }} pts · #{{ entry.rank }}</span></h1>
+  <p class="muted">The best legal XI counts (min {{ config.MIN_WK }} WK, {{ config.MIN_BAT }} BAT, {{ config.MIN_BOWL }} BOWL; all-rounders fill either). Bench players are greyed out.</p>
+  {% if entry.squad and not entry.squad_ok %}<div class="flash err">This squad can't field a legal XI; the top {{ config.XI_SIZE }} scores are counted instead.</div>{% endif %}
+</div>
+<table class="table">
+  <thead><tr><th>Player</th><th>Role</th><th>Country</th><th class="num">Tests</th><th class="num">Points</th><th class="num">Per Test</th><th class="num">Counts as</th></tr></thead>
+  <tbody>
+  {% for p in entry.squad %}
+  <tr class="{{ '' if p.counting else 'bench' }}">
+    <td><a href="/players/{{ p.id }}">{{ p.display_name }}</a>{% if p.captain %} <span class="tag">C</span>{% endif %}</td>
+    <td><span class="role role-{{ p.role }}">{{ p.role }}</span></td>
+    <td>{{ p.country }}</td>
+    <td class="num">{{ p.tests }}</td>
+    <td class="num">{{ p.points }}</td>
+    <td class="num">{{ '%.1f'|format(p.average) }}</td>
+    <td class="num"><strong>{{ '%.1f'|format(p.score) if p.counting else '–' }}</strong></td>
+  </tr>
+  {% else %}<tr><td colspan="7" class="muted">No players yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% if can_captain and entry.squad %}
+<form class="card inline" method="post" action="/team/{{ entry.manager.id }}/captain">
+  <label>Captain (×{{ config.CAPTAIN_MULTIPLIER }})
+    <select name="player_id">{% for p in entry.squad %}<option value="{{ p.id }}" {% if p.captain %}selected{% endif %}>{{ p.display_name }}</option>{% endfor %}</select>
+  </label>
+  <button>Save captain</button>
+  <span class="muted small">Locks on {{ config.SEASON_START.strftime('%-d %b') }}.</span>
+</form>
+{% elif locked %}<p class="muted small">Captains are locked for the season.</p>{% endif %}
+{% endblock %}
