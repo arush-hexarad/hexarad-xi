@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>Commissioner</h1>
+<p class="muted">Setup order: 1) import the player pool and check roles, 2) add managers and send invite links, 3) set the order and start the draft.</p></div>
+
+<div class="grid2">
+<section class="card">
+  <h2>1. Player pool <span class="muted small">{{ pool_count }} players · {{ unconfirmed }} roles unchecked</span></h2>
+  <p class="small">Builds the pool from men's Tests since {{ config.POOL_HISTORY_FROM }} for {{ config.NATIONS|join(', ') }}, with each player's fantasy points per Test. Roles are guessed from the stats, so check them.</p>
+  <form method="post" action="/admin/pool/import"><button>Import pool from Cricsheet</button></form>
+  <form method="post" action="/admin/upload" enctype="multipart/form-data" class="inline">
+    <input type="hidden" name="kind" value="pool">
+    <input type="file" name="file" accept=".zip,.json" required>
+    <button class="secondary">Upload Cricsheet zip for the pool</button>
+  </form>
+  <p><a href="/admin/players">Edit roles, names and pool membership →</a></p>
+</section>
+
+<section class="card">
+  <h2>2. Managers</h2>
+  <table class="table compact">
+    {% for m in managers %}
+    <tr>
+      <td class="muted">{{ m.draft_slot or '–' }}</td>
+      <td>
+        <form method="post" action="/admin/managers/{{ m.id }}/rename" class="inline"><input name="name" value="{{ m.name }}" size="12"><button class="link">Rename</button></form>
+        <form method="post" action="/admin/managers/{{ m.id }}/new-link" class="inline"><button class="link">New link</button></form>
+        {% if draft_status == 'setup' %}<form method="post" action="/admin/managers/{{ m.id }}/delete" class="inline" onsubmit="return confirm('Remove {{ m.name }}?')"><button class="link danger">Remove</button></form>{% endif %}
+        <input readonly class="link-box" value="{{ base }}/join/{{ m.token }}" onclick="this.select()" aria-label="Invite link for {{ m.name }}">
+      </td>
+    </tr>
+    {% else %}<tr><td class="muted">No managers yet.</td></tr>{% endfor %}
+  </table>
+  {% if draft_status == 'setup' %}
+  <form method="post" action="/admin/managers" class="inline"><input name="name" placeholder="Manager name" required><button>Add manager</button></form>
+  {% endif %}
+  <p class="muted small">Each link signs that person in. Send them privately; anyone with a link can pick for that manager.</p>
+</section>
+
+<section class="card">
+  <h2>3. Draft <span class="tag">{{ draft_status }}</span></h2>
+  {% if draft_status == 'setup' %}
+    <form method="post" action="/admin/draft/randomise" class="inline"><button class="secondary">Randomise order</button></form>
+    <form method="post" action="/admin/draft/order" class="inline">
+      <input name="order" placeholder="Order by id, e.g. {{ managers|map(attribute='id')|join(',') }}" size="22">
+      <button class="secondary">Set order</button>
+    </form>
+    <p class="small muted">IDs: {% for m in managers %}{{ m.name }} = {{ m.id }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    <form method="post" action="/admin/draft/start"><button>Start draft</button></form>
+  {% else %}
+    {% if draft_status == 'live' %}<form method="post" action="/admin/draft/pause" class="inline"><button class="secondary">Pause</button></form>{% endif %}
+    {% if draft_status == 'paused' %}<form method="post" action="/admin/draft/resume" class="inline"><button>Resume</button></form>{% endif %}
+    <form method="post" action="/admin/draft/undo" class="inline" onsubmit="return confirm('Undo the last pick?')"><button class="secondary">Undo last pick</button></form>
+    <form method="post" action="/admin/draft/reset" class="inline" onsubmit="return confirm('Wipe every pick and squad and go back to setup?')"><button class="danger">Reset draft</button></form>
+    <p class="small muted">In the draft room you can pick on behalf of whoever is on the clock.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>4. Scores <span class="muted small">{{ match_count }} Tests · last fetch {{ last_fetch or 'never' }}</span></h2>
+  <p class="small">{% if config.AUTO_FETCH_HOURS > 0 %}The server checks Cricsheet every {{ config.AUTO_FETCH_HOURS|round(1) }} hours.{% else %}Automatic Cricsheet checks are off (AUTO_FETCH_HOURS=0).{% endif %} You can also fetch now, or upload a match JSON from cricsheet.org/matches if a fetch fails.</p>
+  <form method="post" action="/admin/fetch" class="inline"><button>Fetch from Cricsheet now</button></form>
+  <form method="post" action="/admin/upload" enctype="multipart/form-data" class="inline">
+    <input type="hidden" name="kind" value="season">
+    <input type="file" name="file" accept=".zip,.json" required>
+    <button class="secondary">Upload match JSON / zip</button>
+  </form>
+  <p class="small">Captains: {{ 'reopened by you' if lock_override == 'unlocked' else 'lock automatically on ' ~ config.SEASON_START.strftime('%-d %b') }}.
+  {% if lock_override == 'unlocked' %}<form method="post" action="/admin/captains/lock" class="inline"><button class="link">Re-lock</button></form>
+  {% else %}<form method="post" action="/admin/captains/unlock" class="inline"><button class="link">Reopen captain changes</button></form>{% endif %}</p>
+</section>
+</div>
+
+<section class="card">
+  <h2>Squad changes</h2>
+  <p class="small muted">For injuries or agreed swaps. Released players go back to free agency.</p>
+  <div class="inline">
+  <form method="post" action="/admin/squads/release" class="inline">
+    <select name="player_id">{% for t in squads %}{% for p in t.squad %}<option value="{{ p.id }}">{{ t.manager.name }}: {{ p.display_name }}</option>{% endfor %}{% endfor %}</select>
+    <button class="secondary">Release</button>
+  </form>
+  <form method="post" action="/admin/squads/add" class="inline">
+    <select name="manager_id">{% for m in managers %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select>
+    <select name="player_id">{% for p in free_agents %}<option value="{{ p.id }}">{{ p.country }} · {{ p.display_name }} ({{ p.role }})</option>{% endfor %}</select>
+    <button class="secondary">Add to squad</button>
+  </form>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Activity</h2>
+  <ul class="log small">{% for l in logs %}<li><span class="muted">{{ l.at }}</span> {{ l.message }}</li>{% else %}<li class="muted">Nothing yet.</li>{% endfor %}</ul>
+</section>
+{% endblock %}

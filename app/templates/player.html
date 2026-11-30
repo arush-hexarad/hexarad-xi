@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ p.display_name }} <span class="role role-{{ p.role }}">{{ p.role }}</span></h1>
+  <p class="muted">{{ p.country }} · {{ 'Owned by ' ~ owner if owner else 'Free agent' }} · Season: {{ season.points }} pts in {{ season.tests }} Test(s) = <strong>{{ '%.1f'|format(season.average) }}</strong> per Test
+  {% if p.hist_tests %} · History: {{ (p.hist_points / p.hist_tests)|round(1) }} pts/Test over {{ p.hist_tests }} Tests{% endif %}</p>
+</div>
+<table class="table">
+  <thead><tr><th>Test</th><th>Runs</th><th>Wkts</th>{% for c in categories %}<th class="num">{{ c|replace('_', '/')|capitalize }}</th>{% endfor %}<th class="num">Total</th></tr></thead>
+  <tbody>
+  {% for g in games %}
+  <tr>
+    <td><a href="/matches/{{ g.match_id }}">{{ g.teams }}</a><div class="muted small">{{ g.start_date }} · {{ g.venue }}</div></td>
+    <td>{{ g.detail.runs|join(' & ') or '–' }}</td>
+    <td>{{ g.detail.wickets|join(' & ') or '–' }}</td>
+    {% for c in categories %}<td class="num">{{ g.detail.points[c] or '' }}</td>{% endfor %}
+    <td class="num"><strong>{{ g.total }}</strong></td>
+  </tr>
+  {% else %}<tr><td colspan="{{ categories|length + 4 }}" class="muted">No season Tests yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

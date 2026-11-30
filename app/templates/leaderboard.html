@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>League table</h1>
+  <p class="muted">Team score = sum of the best legal XI's per-Test averages (points ÷ max(Tests, {{ config.MIN_DIVISOR }})), captain ×{{ config.CAPTAIN_MULTIPLIER }}.</p>
+</div>
+{% if not table %}
+<div class="card">No managers yet. {% if viewer.admin %}<a href="/admin">Add them in Admin.</a>{% endif %}</div>
+{% else %}
+<table class="table league">
+  <thead><tr><th>#</th><th>Manager</th><th class="num">Score</th><th>Top performers</th></tr></thead>
+  <tbody>
+  {% for t in table %}
+  <tr>
+    <td class="rank">{{ t.rank }}</td>
+    <td><a href="/team/{{ t.manager.id }}"><strong>{{ t.manager.name }}</strong></a></td>
+    <td class="num big">{{ '%.1f'|format(t.total) }}</td>
+    <td class="small">
+      {% for p in t.squad if p.counting %}{% if loop.index <= 3 %}<span class="chip">{{ p.display_name }}{% if p.captain %} (C){% endif %} {{ '%.1f'|format(p.score) }}</span>{% endif %}{% endfor %}
+      {% if not t.squad %}<span class="muted">No squad yet</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<h2>Latest Tests</h2>
+{% if matches %}
+<ul class="list">
+  {% for m in matches %}<li><a href="/matches/{{ m.id }}">{{ m.teams }}</a> <span class="muted">· {{ m.start_date }} · {{ m.venue }} · {{ m.result }}</span></li>{% endfor %}
+</ul>
+{% else %}<p class="muted">No season Tests scored yet.</p>{% endif %}
+<p class="muted small">Scores last fetched from Cricsheet: {{ last_fetch or 'never' }}. Cricsheet usually publishes a match a day or two after it ends.</p>
+{% endblock %}

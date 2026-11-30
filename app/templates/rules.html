@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>Rules</h1></div>
+<div class="grid2">
+<section class="card">
+  <h2>The game</h2>
+  <ul>
+    <li>Snake draft: each manager drafts {{ config.SQUAD_SIZE }} players from {{ config.NATIONS|join(', ') }}. Pick order reverses every round.</li>
+    <li>Squads must be able to field at least {{ config.MIN_WK }} wicketkeeper, {{ config.MIN_BAT }} batters and {{ config.MIN_BOWL }} bowlers. All-rounders fill a batting or bowling gap; a second keeper counts as a batter. The draft room won't let you make a pick that breaks this.</li>
+    <li>Every men's Test starting {{ config.SEASON_START.strftime('%-d %b %Y') }} – {{ config.SEASON_END.strftime('%-d %b %Y') }} scores.</li>
+    <li><strong>Per-Test scoring:</strong> a player's season score is total points ÷ max(Tests played, {{ config.MIN_DIVISOR }}). Australia's extra fixtures don't give their players an edge, and a one-off big match is divided by at least {{ config.MIN_DIVISOR }}.</li>
+    <li>Your team score is your best legal XI of those per-Test scores, picked automatically. The other {{ config.SQUAD_SIZE - config.XI_SIZE }} cover injuries and players being dropped.</li>
+    <li>Pick a captain before {{ config.SEASON_START.strftime('%-d %b') }}: their per-Test score counts ×{{ config.CAPTAIN_MULTIPLIER }}.</li>
+  </ul>
+</section>
+<section class="card">
+  <h2>Points</h2>
+  <table class="table compact">
+    <tr><th colspan="2">Batting (per innings)</th></tr>
+    <tr><td>Each run</td><td class="num">{{ P.run }}</td></tr>
+    {% for t, b in P.milestones|reverse %}<tr><td>Reaching {{ t }}</td><td class="num">+{{ b }}</td></tr>{% endfor %}
+    <tr><td colspan="2" class="muted small">Only the highest milestone counts in each innings.</td></tr>
+    <tr><td>Duck (out for 0, batting 1–{{ P.duck_max_position }})</td><td class="num">{{ P.duck }}</td></tr>
+    <tr><th colspan="2">Bowling</th></tr>
+    <tr><td>Each wicket</td><td class="num">{{ P.wicket }}</td></tr>
+    <tr><td>Bowled or LBW</td><td class="num">+{{ P.bowled_lbw }}</td></tr>
+    <tr><td>4 wickets in an innings</td><td class="num">+{{ P.haul_4 }}</td></tr>
+    <tr><td>5+ wickets in an innings (replaces 4-wicket bonus)</td><td class="num">+{{ P.haul_5 }}</td></tr>
+    <tr><td>10+ wickets in the match</td><td class="num">+{{ P.match_10 }}</td></tr>
+    <tr><th colspan="2">Fielding</th></tr>
+    <tr><td>Catch (incl. caught &amp; bowled, keepers)</td><td class="num">{{ P.catch }}</td></tr>
+    <tr><td>Stumping</td><td class="num">{{ P.stumping }}</td></tr>
+    <tr><td>Run-out, sole fielder credited</td><td class="num">{{ P.run_out_direct }}</td></tr>
+    <tr><td>Run-out, each of 2+ fielders</td><td class="num">{{ P.run_out_assist }}</td></tr>
+    <tr><td colspan="2" class="muted small">Substitute fielders score nothing.</td></tr>
+    <tr><th colspan="2">Match</th></tr>
+    <tr><td>Player of the Match</td><td class="num">+{{ P.player_of_match }}</td></tr>
+    <tr><td>In the winning XI</td><td class="num">+{{ P.win }}</td></tr>
+  </table>
+</section>
+</div>
+{% endblock %}

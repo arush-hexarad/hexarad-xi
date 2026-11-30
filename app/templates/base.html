@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ config.LEAGUE_NAME }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="/"><span class="ball"></span>{{ config.LEAGUE_NAME }}</a>
+    {% if viewer.ok %}
+    <nav>
+      <a href="/">Table</a>
+      <a href="/draft">Draft{% if draft_status == 'live' %} <span class="dot"></span>{% endif %}</a>
+      <a href="/players">Players</a>
+      <a href="/matches">Tests</a>
+      <a href="/rules">Rules</a>
+      {% if viewer.admin %}<a href="/admin">Admin</a>{% endif %}
+    </nav>
+    <div class="who">
+      {% if viewer.manager %}<a href="/team/{{ viewer.manager.id }}">{{ viewer.manager.name }}</a>{% endif %}
+      {% if viewer.admin %}<span class="tag">commissioner</span>{% endif %}
+      <a class="muted" href="/logout">Sign out</a>
+    </div>
+    {% endif %}
+  </div>
+</header>
+<main class="wrap">
+  {% if flash %}<div class="flash ok">{{ flash }}</div>{% endif %}
+  {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="wrap muted small">Test season {{ config.SEASON_START.strftime('%-d %b %Y') }} – {{ config.SEASON_END.strftime('%-d %b %Y') }} · Data: <a href="https://cricsheet.org">Cricsheet</a></footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

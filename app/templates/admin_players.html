@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>Players</h1>
+<p class="muted">Set display names (Cricsheet uses initials, e.g. "MA Starc") and roles. Untick "Pool" to hide a player from the draft. Saving marks every row's role as checked.</p></div>
+<form method="post" action="/admin/players">
+<div class="filters"><input id="q" placeholder="Filter" oninput="document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(this.value.toLowerCase())||tr.querySelector('input').value.toLowerCase().includes(this.value.toLowerCase())?'':'none')"><button>Save all</button></div>
+<table class="table compact">
+  <thead><tr><th>Pool</th><th>Display name</th><th>Cricsheet name</th><th>Country</th><th>Role</th><th class="num">Tests</th><th class="num">Runs</th><th class="num">Wkts</th><th>Checked</th></tr></thead>
+  <tbody>
+  {% for p in rows %}
+  <tr>
+    <td><input type="hidden" name="id" value="{{ p.id }}"><input type="checkbox" name="pool_{{ p.id }}" {% if p.in_pool %}checked{% endif %}></td>
+    <td><input name="name_{{ p.id }}" value="{{ p.display_name }}"></td>
+    <td class="muted small">{{ p.name }}</td>
+    <td>{{ p.country }}</td>
+    <td><select name="role_{{ p.id }}">{% for r in config.ROLES %}<option {% if r == p.role %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></td>
+    <td class="num">{{ p.hist_tests }}</td><td class="num">{{ p.hist_runs }}</td><td class="num">{{ p.hist_wickets }}</td>
+    <td>{{ '✓' if p.role_confirmed else 'guess' }}</td>
+  </tr>
+  {% else %}<tr><td colspan="9" class="muted">No players yet. Import the pool first.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<p><button>Save all</button></p>
+</form>
+{% endblock %}
