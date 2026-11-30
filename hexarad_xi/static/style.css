@@ -1,7 +1,7 @@
-/* Hexarad XI: neutral light-grey surfaces, white cards, one accent colour. */
+/* Hexarad XI: neutral light-grey surfaces, white cards, British racing green accent. */
 :root {
   --bg: #f4f5f7; --card: #ffffff; --ink: #16191f; --muted: #6b7280; --line: #e5e7eb; --head: #f9fafb;
-  --accent: #1f4fd1; --accent-ink: #ffffff; --accent-soft: #eef2fd;
+  --accent: #004225; --accent-ink: #ffffff; --accent-soft: #e3eee7;
   --ok-bg: #ecf7ef; --ok-ink: #17602e; --err-bg: #fdf1e7; --err-ink: #8a3b0c; --danger: #c0352b;
   --bat: #2f5ea8; --bowl: #b03a3a; --ar: #7a4fa3; --wk: #9a6a00;
   --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
@@ -9,7 +9,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #111317; --card: #1a1d23; --ink: #e8eaee; --muted: #9aa1ad; --line: #2b3038; --head: #1f232a;
-    --accent: #7aa2ff; --accent-ink: #0d1324; --accent-soft: #1e2840;
+    --accent: #6cc391; --accent-ink: #06170e; --accent-soft: #17301f;
     --ok-bg: #16281c; --ok-ink: #8fd6a3; --err-bg: #2e2117; --err-ink: #f3b98a; --danger: #f07167;
     --bat: #82a8e8; --bowl: #ec8f8f; --ar: #bd9be0; --wk: #e2b552; --shadow: none; }
 }
@@ -36,6 +36,7 @@ nav a.active { color: var(--ink); background: var(--bg); }
 .draft-btn.active { box-shadow: 0 0 0 3px var(--accent-soft); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff6b5a; animation: pulse 1.4s infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
+.draft-btn .dot { background: #ff7a5c; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
 
 /* Page */
 main.wrap { padding-top: 48px; padding-bottom: 64px; }

@@ -26,11 +26,10 @@ templates = Jinja2Templates(directory=HERE / "templates")
 
 
 def flag(country: str, size: int = 18) -> Markup:
-    """Small flag image for a country, or its initials if we have no flag for it."""
+    """Small flag image for a country, or its short code (e.g. RSA) if we have no flag for it."""
     code = config.FLAG_CODES.get(country or "")
     if not code:
-        initials = "".join(w[0] for w in (country or "?").split())[:3]
-        return Markup('<span class="flag flag-text" title="{0}">{1}</span>').format(country, initials)
+        return Markup('<span class="flag flag-text" title="{0}">{1}</span>').format(country, config.country_abbr(country))
     return Markup('<img class="flag" src="/static/flags/{0}.svg" alt="{1}" title="{1}" width="{2}" '
                   'height="{3}">').format(code, country, size, round(size * 0.75))
 

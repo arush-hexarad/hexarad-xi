@@ -28,4 +28,4 @@
   </aside>
 </div>
 {% endblock %}
-{% block scripts %}<script>window.FLAGS = {{ config.FLAG_CODES|tojson }};</script><script src="/static/draft.js"></script>{% endblock %}
+{% block scripts %}<script>window.FLAGS = {{ config.FLAG_CODES|tojson }}; window.ABBR = {{ config.COUNTRY_ABBR|tojson }};</script><script src="/static/draft.js"></script>{% endblock %}

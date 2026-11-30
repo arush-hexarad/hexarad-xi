@@ -149,3 +149,12 @@ def test_commissioner_can_override_when_no_legal_pick(conn, monkeypatch):
         draft.make_pick(conn, "bat2", by_manager_id=m1)
     draft.make_pick(conn, "bat2", admin=True)
     assert draft.status(conn) == "done"
+
+
+def test_country_abbreviations():
+    assert config.country_abbr("South Africa") == "RSA"
+    assert config.country_abbr("New Zealand") == "NZ"
+    assert config.country_abbr("United Arab Emirates") == "UAE"
+    from hexarad_xi.main import flag
+    assert "RSA" in str(flag("South Africa")) or "za.svg" in str(flag("South Africa"))
+    assert ">WI<" in str(flag("West Indies"))

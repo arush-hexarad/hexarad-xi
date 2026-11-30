@@ -13,7 +13,7 @@ from tests.cricsheet_builder import build_match
 
 random.seed(7)
 NATIONS = config.NATIONS
-SQUADS = {n: [f"{n[:3].upper()} {r} {i}" for r, k in (("Bat", 6), ("Keep", 1), ("AllR", 1), ("Bowl", 5)) for i in range(1, k + 1)]
+SQUADS = {n: [f"{config.country_abbr(n)} {r} {i}" for r, k in (("Bat", 6), ("Keep", 1), ("AllR", 1), ("Bowl", 5)) for i in range(1, k + 1)]
           for n in NATIONS}
 
 

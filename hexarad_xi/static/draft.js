@@ -4,7 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let state = null, busy = false, lastPickCount = -1;
 const flag = c => window.FLAGS && window.FLAGS[c]
   ? `<img class="flag" src="/static/flags/${window.FLAGS[c]}.svg" alt="${esc(c)}" title="${esc(c)}" width="18" height="14">`
-  : `<span class="flag flag-text" title="${esc(c)}">${esc((c || '?').split(' ').map(w => w[0]).join(''))}</span>`;
+  : `<span class="flag flag-text" title="${esc(c)}">${esc((window.ABBR && window.ABBR[c]) || (c || '?').split(' ').map(w => w[0]).join('').toUpperCase())}</span>`;
 
 async function load() {
   try {
