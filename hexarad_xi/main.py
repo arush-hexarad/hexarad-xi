@@ -278,7 +278,9 @@ def players(request: Request, viewer=Depends(require_viewer), conn=Depends(get_c
         hist = round(p["hist_points"] / p["hist_tests"], 1) if p["hist_tests"] else None
         rows.append({**dict(p), **s, "owner": owners.get(p["id"]), "hist_avg": hist})
     rows.sort(key=lambda r: (-r["average"], -(r["hist_avg"] or 0)))
-    return render(request, "players.html", viewer, conn, rows=rows)
+    # Before any season Test is scored, the useful default is pre-season points per Test.
+    default_sort = "average" if any(r["tests"] for r in rows) else "histavg"
+    return render(request, "players.html", viewer, conn, rows=rows, default_sort=default_sort)
 
 
 @app.get("/players/{player_id}", response_class=HTMLResponse)

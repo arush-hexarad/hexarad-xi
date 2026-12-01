@@ -11,16 +11,22 @@
   <label class="small check"><input type="checkbox" id="fa" onchange="filterRows()"> Free agents only</label>
 </div>
 <div class="table-card">
-<table class="table" id="pool">
+<table class="table" id="pool" data-default-sort="{{ default_sort }}">
   <thead><tr>
-    <th>Player</th><th>Role</th><th>Owner</th>
-    <th class="num"><span class="hint" title="{{ history_period() }}">Pre-season Tests</span></th>
-    <th class="num"><span class="hint" title="Fantasy points per Test. {{ history_period() }}">Pre-season pts/Test</span></th>
-    <th class="num">Season Tests</th><th class="num">Season pts</th><th class="num">Season avg</th>
+    <th data-key="player" data-type="text" title="Sort by country, then name">Player</th>
+    <th data-key="role" data-type="role">Role</th>
+    <th data-key="owner" data-type="text">Owner</th>
+    <th class="num" data-key="histtests" data-type="num"><span class="hint" title="{{ history_period() }}">Pre-season Tests</span></th>
+    <th class="num" data-key="histavg" data-type="num"><span class="hint" title="Fantasy points per Test. {{ history_period() }}">Pre-season pts/Test</span></th>
+    <th class="num" data-key="tests" data-type="num">Season Tests</th>
+    <th class="num" data-key="points" data-type="num">Season pts</th>
+    <th class="num" data-key="average" data-type="num">Season avg</th>
   </tr></thead>
   <tbody>
   {% for r in rows %}
-  <tr data-name="{{ r.display_name|lower }}" data-country="{{ r.country }}" data-role="{{ r.role }}" data-free="{{ 0 if r.owner else 1 }}">
+  <tr data-name="{{ r.display_name|lower }}" data-country="{{ r.country }}" data-role="{{ r.role }}" data-free="{{ 0 if r.owner else 1 }}"
+      data-player="{{ r.country }}|{{ r.display_name }}" data-owner="{{ r.owner or '' }}" data-histtests="{{ r.hist_tests }}"
+      data-histavg="{{ r.hist_avg if r.hist_avg is not none else '' }}" data-tests="{{ r.tests }}" data-points="{{ r.points }}" data-average="{{ r.average }}">
     <td class="player">{{ flag(r.country) }}<a href="/players/{{ r.id }}">{{ r.display_name }}</a></td>
     <td><span class="role role-{{ r.role }}">{{ r.role }}</span></td>
     <td class="small">{{ r.owner or '' }}</td>
@@ -36,7 +42,14 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="/static/sort.js"></script>
 <script>
+(() => {
+  const table = document.getElementById('pool');
+  const state = {key: table.dataset.defaultSort, dir: 'desc'};
+  HXI.headers(table, state, () => HXI.sortRows(table, state));
+  HXI.sortRows(table, state);
+})();
 function filterRows(){
   const q=document.getElementById('q').value.toLowerCase(), c=document.getElementById('fc').value,
         r=document.getElementById('fr').value, a=document.getElementById('fa').checked;

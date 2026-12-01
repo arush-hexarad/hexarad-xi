@@ -2,6 +2,9 @@
 const el = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state = null, busy = false, lastPickCount = -1;
+const sort = {key: 'avg', dir: 'desc'};  // kept across the 3-second refreshes
+const SORT_TYPES = {player: 'text', role: 'role', tests: 'num', runs: 'num', wickets: 'num', avg: 'num'};
+const sortValue = (p, key) => key === 'player' ? HXI.playerKey(p.country, p.name) : p[key];
 const flag = c => window.FLAGS && window.FLAGS[c]
   ? `<img class="flag" src="/static/flags/${window.FLAGS[c]}.svg" alt="${esc(c)}" title="${esc(c)}" width="18" height="14">`
   : `<span class="flag flag-text" title="${esc(c)}">${esc((window.ABBR && window.ABBR[c]) || (c || '?').split(' ').map(w => w[0]).join('').toUpperCase())}</span>`;
@@ -45,7 +48,11 @@ function render() {
 function renderPool() {
   const q = el('q').value.toLowerCase(), c = el('fc').value, r = el('fr').value;
   const allowed = new Set(state.allowed_roles), pickable = canPick();
-  const rows = state.pool.filter(p => p.name.toLowerCase().includes(q) && (!c || p.country === c) && (!r || p.role === r));
+  const type = SORT_TYPES[sort.key];
+  const rows = state.pool
+    .filter(p => p.name.toLowerCase().includes(q) && (!c || p.country === c) && (!r || p.role === r))
+    .sort((a, b) => HXI.compare(HXI.value(sortValue(a, sort.key), type), HXI.value(sortValue(b, sort.key), type), sort.dir)
+      || HXI.compare(HXI.value(sortValue(a, 'player'), 'text'), HXI.value(sortValue(b, 'player'), 'text'), 'asc'));
   el('pool').querySelector('tbody').innerHTML = rows.slice(0, 300).map(p => {
     const ok = pickable && allowed.has(p.role);
     const title = pickable && !ok ? `title="A ${p.role} now would break the squad minimums"` : '';
@@ -99,6 +106,7 @@ async function pick(id, name) {
 }
 
 ['q', 'fc', 'fr'].forEach(id => el(id).addEventListener('input', () => state && renderPool()));
+HXI.headers(el('pool'), sort, () => state && renderPool());
 // Poll fast while picks are happening, slowly before the start, and stop once it's over.
 async function loop() {
   await load();

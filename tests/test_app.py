@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -76,6 +76,7 @@ def test_end_to_end(client, monkeypatch):
 
     # Captain, then score the season match.
     me = alice.get("/api/draft").json()["me"]
+    monkeypatch.setattr(config, "SEASON_START", date.today() + timedelta(days=30))  # captains still open
     r = alice.post(f"/team/{me}/captain", data={"player_id": pool["Harmer"]})
     assert "is your captain" in r.text
     monkeypatch.setattr(config, "SEASON_START", date(2026, 10, 1))
