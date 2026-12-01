@@ -12,11 +12,11 @@
     </div>
     <div class="table-card scroll">
       <table class="table" id="pool">
-        <thead><tr><th>Player</th><th>Role</th>
-          <th class="num hide-sm"><span class="hint" title="{{ history_period() }}">Tests</span></th>
-          <th class="num hide-sm"><span class="hint" title="{{ history_period() }}">Runs</span></th>
-          <th class="num hide-sm"><span class="hint" title="{{ history_period() }}">Wkts</span></th>
-          <th class="num"><span class="hint" title="Fantasy points per Test using league scoring. {{ history_period() }}">Pts/Test</span></th><th></th></tr></thead>
+        <thead><tr><th data-key="player" data-type="text" title="Sort by country, then name">Player</th><th data-key="role" data-type="role">Role</th>
+          <th class="num hide-sm" data-key="tests" data-type="num"><span class="hint" title="{{ history_period() }}">Tests</span></th>
+          <th class="num hide-sm" data-key="runs" data-type="num"><span class="hint" title="{{ history_period() }}">Runs</span></th>
+          <th class="num hide-sm" data-key="wickets" data-type="num"><span class="hint" title="{{ history_period() }}">Wkts</span></th>
+          <th class="num" data-key="avg" data-type="num"><span class="hint" title="Fantasy points per Test using league scoring. {{ history_period() }}">Pts/Test</span></th><th></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -28,4 +28,4 @@
   </aside>
 </div>
 {% endblock %}
-{% block scripts %}<script>window.FLAGS = {{ config.FLAG_CODES|tojson }}; window.ABBR = {{ config.COUNTRY_ABBR|tojson }};</script><script src="/static/draft.js"></script>{% endblock %}
+{% block scripts %}<script>window.FLAGS = {{ config.FLAG_CODES|tojson }}; window.ABBR = {{ config.COUNTRY_ABBR|tojson }};</script><script src="/static/sort.js"></script><script src="/static/draft.js"></script>{% endblock %}
