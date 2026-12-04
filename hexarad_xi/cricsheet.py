@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from typing import Iterable, Iterator
 
-from . import config, db
+from . import config, db, squads
 from .scoring import is_season_match, match_meta, score_match
 
 
@@ -139,7 +139,8 @@ def rebuild_pool(conn) -> dict:
             s = {k: int(a[k] or 0) for k in ("tests", "points", "runs", "wickets", "balls", "catches", "stumpings")}
             pid, name, team = a["player_id"], latest[a["player_id"]]["name"], latest[a["player_id"]]["team"]
             role = guess_role(s)
-            if conn.execute("SELECT 1 FROM players WHERE id = ?", (pid,)).fetchone() is None:
+            if conn.execute("SELECT 1 FROM players WHERE id = ?", (pid,)).fetchone() is None \
+                    and not squads.adopt(conn, pid, name, team):
                 conn.execute(
                     "INSERT INTO players(id, name, display_name, country, role, hist_tests, hist_points, "
                     "hist_runs, hist_wickets) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -183,7 +184,8 @@ def ingest_season(conn, matches: Iterable[tuple[str, dict]], *, force_ids: set[s
                     "INSERT INTO match_scores(match_id, player_id, team, total, detail) VALUES (?, ?, ?, ?, ?)",
                     (mid, pm.player_id, pm.team, pm.total, json.dumps(pm.to_dict())))
                 if pm.team in config.NATIONS and not conn.execute(
-                        "SELECT 1 FROM players WHERE id = ?", (pm.player_id,)).fetchone():
+                        "SELECT 1 FROM players WHERE id = ?", (pm.player_id,)).fetchone() \
+                        and not squads.adopt(conn, pm.player_id, pm.name, pm.team):
                     role = guess_role({"tests": 1, "stumpings": pm.stumpings, "balls": pm.balls_bowled,
                                        "catches": pm.catches, "runs": sum(pm.runs),
                                        "wickets": sum(pm.wickets)})

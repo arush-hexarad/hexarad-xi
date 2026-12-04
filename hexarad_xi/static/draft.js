@@ -42,7 +42,7 @@ function render() {
     else if (!mine) document.title = 'Draft';
   }
   lastPickCount = s.picks.length;
-  renderPool(); renderBoard(); renderMine();
+  renderPool(); renderBoard(); renderMine(); renderCheck();
 }
 
 function renderPool() {
@@ -83,9 +83,32 @@ function renderBoard() {
   el('board').innerHTML = html + '</tbody>';
 }
 
+// Commissioner only: every team's role counts against the minimums.
+function renderCheck() {
+  const s = state, box = el('check');
+  if (!s.admin || !s.managers.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const cell = (have, min) => `<td class="num ${min ? (have >= min ? 'ok' : 'short') : ''}">${have}${min ? `<span class="muted">/${min}</span>` : ''}</td>`;
+  const rows = s.managers.map(m => {
+    const picks = s.picks.filter(p => p.manager_id === m.id);
+    const n = role => picks.filter(p => p.role === role).length;
+    const need = s.shortfalls[m.id] ?? 0, left = s.rounds - picks.length;
+    const status = need === 0 ? '<span class="pill ok">Minimums met</span>'
+      : `<span class="pill ${need >= left ? 'bad' : 'warn'}" title="${left} pick(s) left">Needs ${need} role pick${need === 1 ? '' : 's'}${need >= left ? ' · no slack' : ''}</span>`;
+    return `<tr${s.on_clock && s.on_clock.id === m.id && s.status !== 'done' ? ' class="now"' : ''}><td>${esc(m.team)}</td><td class="num">${picks.length}<span class="muted">/${s.rounds}</span></td>
+      ${cell(n('WK'), s.mins.WK)}${cell(n('BAT'), s.mins.BAT)}${cell(n('BOWL'), s.mins.BOWL)}${cell(n('AR'), 0)}<td>${status}</td></tr>`;
+  }).join('');
+  box.innerHTML = `<h3>Squad check</h3>
+    <div class="table-card"><table class="table compact squad-check"><thead><tr><th>Team</th><th class="num">Picks</th>
+      <th class="num">WK</th><th class="num">BAT</th><th class="num">BOWL</th><th class="num">AR</th><th>Status</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <p class="small muted">All-rounders fill a batting or bowling gap, and a second keeper counts as a batter. “No slack” means every remaining pick must fill a gap.</p>`;
+}
+
 function renderMine() {
   const s = state;
-  if (!s.me) { el('mine').innerHTML = '<span class="muted small">Signed in as commissioner (not a manager).</span>'; return; }
+  if (!s.me) { el('mine').innerHTML = '<span class="muted small">Signed in as commissioner (not a manager).</span>'; el('mine').hidden = s.admin; return; }
+  el('mine').hidden = false;
   const picks = s.picks.filter(p => p.manager_id === s.me);
   const count = role => picks.filter(p => p.role === role).length;
   el('mine').innerHTML = `<h3>Your squad (${picks.length}/${s.rounds})</h3>
