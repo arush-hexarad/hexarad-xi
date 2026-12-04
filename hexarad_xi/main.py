@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
-from . import config, cricsheet, db, draft, league, squad_rules
+from . import config, cricsheet, db, draft, league, squad_rules, squads
 from .scoring import CATEGORIES
 
 log = logging.getLogger("hexarad_xi")
@@ -602,6 +602,21 @@ def captain_lock(state: str, viewer=Depends(require_admin), conn=Depends(get_con
     with db.transaction(conn):
         db.set_setting(conn, "captain_lock_override", "unlocked" if state == "unlock" else None)
     return back("/admin", msg=f"Captain changes {'reopened' if state == 'unlock' else 'follow the season lock'}")
+
+
+@app.get("/admin/squad-lists", response_class=HTMLResponse)
+def admin_squad_lists(request: Request, viewer=Depends(require_admin), conn=Depends(get_conn)):
+    text = db.get_setting(conn, "squad_lists") or squads.DEFAULT_SQUADS
+    return render(request, "admin_squads.html", viewer, conn, text=text, report=None)
+
+
+@app.post("/admin/squad-lists", response_class=HTMLResponse)
+def apply_squad_lists(request: Request, text: str = Form(""), viewer=Depends(require_admin),
+                      conn=Depends(get_conn)):
+    report = squads.apply(conn, text)
+    with db.transaction(conn):
+        db.set_setting(conn, "squad_lists", text)
+    return render(request, "admin_squads.html", viewer, conn, text=text, report=report)
 
 
 @app.get("/admin/players", response_class=HTMLResponse)
