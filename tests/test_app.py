@@ -95,3 +95,9 @@ def test_end_to_end(client, monkeypatch):
     assert "Team name saved" in r.text
     assert bob.post(f"/team/{me}/name", data={"team": "Hijacked"}).status_code == 403
     assert "/static/flags/za.svg" in client.get("/players").text
+
+
+def test_site_is_not_indexable(client):
+    r = client.get("/robots.txt")
+    assert r.status_code == 200 and "Disallow: /" in r.text
+    assert "noindex" in client.get("/").headers["x-robots-tag"]

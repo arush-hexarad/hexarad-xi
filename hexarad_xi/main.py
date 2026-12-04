@@ -12,7 +12,7 @@ from pathlib import Path
 from datetime import timedelta
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
@@ -92,6 +92,19 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=config.LEAGUE_NAME, lifespan=lifespan)
+
+
+# A private league: ask search engines not to crawl or index any page.
+@app.middleware("http")
+async def no_index(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    return response
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
+def robots():
+    return "User-agent: *\nDisallow: /\n"
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 
