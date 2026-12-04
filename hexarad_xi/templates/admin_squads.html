@@ -1,18 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="page-head"><h1>Squad lists</h1>
-<p class="muted">Paste the announced Test squads, one player per line under a <code>[Country]</code> heading, with an optional role after a <code>|</code>. Each player is matched to the pool by surname and first initial. Anyone not found is added to the pool with the role given, and is linked to their Cricsheet record automatically once they play. Nobody is removed.</p></div>
+<p class="muted">Paste the announced Test squads, one player per line under a <code>[Country]</code> heading, with an optional role after a <code>|</code>. Each player is matched to the pool by surname and first initial. Matched players keep their name, role and Cricsheet stats. Anyone not found is added with the role given and a Cricsheet-style name (e.g. "S Baker"), and is linked to their Cricsheet record automatically once they play. Nobody is removed.</p></div>
+
+<section class="card">
+  <p class="small">If applying the squad lists changed names away from Cricsheet style (e.g. "JE Root" to "Joe Root"), this puts them back. Stats and Cricsheet links are unaffected.</p>
+  <form method="post" action="/admin/squad-lists/restore-names"><button class="secondary">Restore Cricsheet names</button></form>
+</section>
 
 {% if report %}
 <section class="card">
   <h2>Result</h2>
-  <p>{{ report.matched|length + report.loose|length }} matched to the pool · {{ report.added|length }} added · {{ report.renamed|length }} renamed{% if report.unresolved %} · <strong>{{ report.unresolved|length }} need a look</strong>{% endif %}</p>
+  <p>{{ report.matched|length + report.loose|length }} matched to the pool · {{ report.added|length }} added{% if report.unresolved %} · <strong>{{ report.unresolved|length }} need a look</strong>{% endif %}</p>
   {% for title, key, note in [
       ('Need a look', 'unresolved', 'More than one player shares this surname. Edit the line so the name matches the pool, or fix it in the players editor.'),
       ('Problems in the list', 'problems', ''),
       ('Added to the pool', 'added', 'Check the roles in the players editor. They have no pre-season stats, so untick “4+ Tests only” to see them.'),
       ('Matched on surname only', 'loose', 'The first name didn’t match the initials Cricsheet uses, so check these are the right people.'),
-      ('Display names updated', 'renamed', ''),
       ('In the pool but not in these squads', 'not_listed', 'Left as they are. Untick them in the players editor if you want them out of the draft.')] %}
     {% if report[key] %}
     <details {% if key in ('unresolved', 'problems', 'added', 'loose') %}open{% endif %}>

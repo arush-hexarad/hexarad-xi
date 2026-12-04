@@ -42,16 +42,16 @@ Lhuan-dré Pretorius
 """
     r = squads.apply(conn, text)
     assert r["added"] == ["Sonny Baker (England, BOWL)"]
+    names = {x["id"]: x["display_name"] for x in conn.execute("SELECT id, display_name FROM players").fetchall()}
+    assert names["root"] == "JE Root" and names["lpret"] == "L Pretorius" and names["brook"] == "Harry Brook"
     assert r["loose"] == ["Wiaan Mulder = PWA Mulder"]
     assert not r["unresolved"]
-    assert "JE Root → Joe Root" in r["renamed"] and "L Pretorius → Lhuan-dré Pretorius" in r["renamed"]
-    assert not any("Brook" in x for x in r["renamed"])  # already renamed by the commissioner
     assert r["not_listed"] == ["BT Foakes (England)", "D Pretorius (South Africa)"]
-    baker = conn.execute("SELECT * FROM players WHERE display_name = 'Sonny Baker'").fetchone()
+    baker = conn.execute("SELECT * FROM players WHERE display_name = 'S Baker'").fetchone()
     assert baker["id"].startswith("manual-") and baker["role"] == "BOWL" and baker["in_pool"] == 1
     # Running again changes nothing.
     again = squads.apply(conn, text)
-    assert not again["added"] and not again["renamed"]
+    assert not again["added"]
     assert conn.execute("SELECT COUNT(*) FROM players").fetchone()[0] == 9
 
 
@@ -75,10 +75,28 @@ def test_manual_player_linked_when_they_play(conn):
     ingest_season(conn, [("x1", m)])
     pid = person_id("S Baker")
     p = conn.execute("SELECT * FROM players WHERE id = ?", (pid,)).fetchone()
-    assert p["display_name"] == "Sonny Baker" and p["role"] == "BOWL" and p["name"] == "S Baker"
+    assert p["display_name"] == "S Baker" and p["role"] == "BOWL" and p["name"] == "S Baker"
     assert conn.execute("SELECT COUNT(*) FROM players WHERE id = ?", (manual,)).fetchone()[0] == 0
     assert conn.execute("SELECT player_id FROM picks").fetchone()[0] == pid
     assert conn.execute("SELECT player_id FROM squads").fetchone()[0] == pid
     assert conn.execute("SELECT captain_id FROM managers").fetchone()[0] == pid
     # Crawley wasn't added manually, so he comes in as a new Cricsheet player.
     assert conn.execute("SELECT 1 FROM players WHERE id = ?", (person_id("Z Crawley"),)).fetchone()
+
+
+def test_restore_names_undoes_full_name_renames(conn):
+    # State left by the first version of apply(): listed players renamed to full names.
+    add(conn, "root", "JE Root", "England", display="Joe Root")
+    add(conn, "foakes", "BT Foakes", "England", display="Ben Foakes")  # not in the list: left alone
+    conn.execute("INSERT INTO players(id, name, display_name, country, role) "
+                 "VALUES ('manual-eng-sonny-baker', 'Sonny Baker', 'Sonny Baker', 'England', 'BOWL')")
+    n = squads.restore_names(conn, "[England]\nJoe Root\nSonny Baker | BOWL")
+    names = {x["id"]: x["display_name"] for x in conn.execute("SELECT id, display_name FROM players").fetchall()}
+    assert n == 2
+    assert names == {"root": "JE Root", "foakes": "Ben Foakes", "manual-eng-sonny-baker": "S Baker"}
+
+
+def test_cricsheet_style():
+    assert squads.cricsheet_style("Sonny Baker") == "S Baker"
+    assert squads.cricsheet_style("Tony de Zorzi") == "T de Zorzi"
+    assert squads.cricsheet_style("Lhuan-dré Pretorius") == "L Pretorius"

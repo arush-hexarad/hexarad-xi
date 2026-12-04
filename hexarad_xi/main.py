@@ -622,6 +622,13 @@ def apply_squad_lists(request: Request, text: str = Form(""), viewer=Depends(req
     return render(request, "admin_squads.html", viewer, conn, text=text, report=report)
 
 
+@app.post("/admin/squad-lists/restore-names")
+def restore_squad_names(viewer=Depends(require_admin), conn=Depends(get_conn)):
+    text = db.get_setting(conn, "squad_lists") or squads.DEFAULT_SQUADS
+    n = squads.restore_names(conn, text)
+    return back("/admin/squad-lists", msg=f"Restored Cricsheet names for {n} player(s)")
+
+
 @app.get("/admin/players", response_class=HTMLResponse)
 def admin_players(request: Request, viewer=Depends(require_admin), conn=Depends(get_conn)):
     rows = conn.execute("SELECT * FROM players ORDER BY in_pool DESC, country, role_confirmed, display_name").fetchall()
