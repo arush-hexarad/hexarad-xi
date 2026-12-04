@@ -121,10 +121,16 @@ form.inline, .inline { display: inline-flex; gap: 8px; align-items: center; flex
 /* Draft room */
 .clock { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: var(--radius); padding: 14px 20px; margin-bottom: 18px; font-size: 17px; box-shadow: var(--shadow); }
 .clock.you { background: var(--accent-soft); }
-.draft-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+main.wrap.wide { max-width: 1680px; }
+.draft-grid { display: grid; grid-template-columns: minmax(620px, 2fr) minmax(0, 3fr); gap: 20px; }
 .draft-grid aside > h3 { margin-top: 20px; }
 .scroll { max-height: 70vh; overflow: auto; }
-.board td { font-size: 12px; min-width: 110px; white-space: nowrap; } .board td.now { background: var(--accent-soft); font-weight: 700; }
+/* Fixed layout: every team gets an equal column and names wrap, so the whole board fits without sideways scrolling. */
+.board { table-layout: fixed; }
+.board th, .board td { padding: 6px 8px; overflow-wrap: break-word; }
+.board th { letter-spacing: 0; }
+.board th:first-child, .board td:first-child { width: 40px; }
+.board td { font-size: 12px; line-height: 1.35; } .board td.now { background: var(--accent-soft); font-weight: 700; }
 .board .flag { width: 14px; height: 10.5px; margin-right: 5px; }
 .squad-list { padding-left: 20px; margin: 6px 0 0; } .squad-list li { padding: 2px 0; }
 

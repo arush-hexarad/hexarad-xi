@@ -29,7 +29,7 @@
     {% endif %}
   </div>
 </header>
-<main class="wrap">
+<main class="wrap{% block main_class %}{% endblock %}">
   {% if flash %}<div class="flash ok">{{ flash }}</div>{% endif %}
   {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
   {% block content %}{% endblock %}
