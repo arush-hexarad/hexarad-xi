@@ -9,6 +9,7 @@
       <input id="q" type="search" placeholder="Search players">
       <select id="fc"><option value="">All countries</option>{% for n in config.NATIONS %}<option>{{ n }}</option>{% endfor %}</select>
       <select id="fr"><option value="">All roles</option>{% for r in config.ROLES %}<option>{{ r }}</option>{% endfor %}</select>
+      <label class="small check" title="Hide players with fewer than {{ config.MIN_TESTS_FILTER }} pre-season Tests: a pts/Test from one or two Tests is mostly noise"><input type="checkbox" id="fm" checked> {{ config.MIN_TESTS_FILTER }}+ Tests only</label>
     </div>
     <div class="table-card scroll">
       <table class="table" id="pool">
@@ -28,4 +29,4 @@
   </aside>
 </div>
 {% endblock %}
-{% block scripts %}<script>window.FLAGS = {{ config.FLAG_CODES|tojson }}; window.ABBR = {{ config.COUNTRY_ABBR|tojson }};</script><script src="/static/sort.js"></script><script src="/static/draft.js"></script>{% endblock %}
+{% block scripts %}<script>window.FLAGS = {{ config.FLAG_CODES|tojson }}; window.ABBR = {{ config.COUNTRY_ABBR|tojson }}; window.MIN_TESTS = {{ config.MIN_TESTS_FILTER }};</script><script src="/static/sort.js"></script><script src="/static/draft.js"></script>{% endblock %}
