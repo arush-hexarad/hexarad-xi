@@ -1,4 +1,5 @@
 /* Hexarad XI: neutral light-grey surfaces, white cards, British racing green accent. */
+[hidden] { display: none !important; }
 :root {
   --bg: #f4f5f7; --card: #ffffff; --ink: #16191f; --muted: #6b7280; --line: #e5e7eb; --head: #f9fafb;
   --accent: #004225; --accent-ink: #ffffff; --accent-soft: #e3eee7;
@@ -132,6 +133,12 @@ main.wrap.wide { max-width: 1680px; }
 .board th:first-child, .board td:first-child { width: 40px; }
 .board td { font-size: 12px; line-height: 1.35; } .board td.now { background: var(--accent-soft); font-weight: 700; }
 .board .flag { width: 14px; height: 10.5px; margin-right: 5px; }
+#check > h3 { margin-top: 20px; }
+.squad-check td.ok { color: var(--ok-ink); font-weight: 650; } .squad-check td.short { color: var(--danger); font-weight: 650; }
+.squad-check tr.now td { background: var(--accent-soft); }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+.pill.ok { background: var(--ok-bg); color: var(--ok-ink); } .pill.warn { background: var(--err-bg); color: var(--err-ink); }
+.pill.bad { background: #fde8e6; color: var(--danger); }
 .squad-list { padding-left: 20px; margin: 6px 0 0; } .squad-list li { padding: 2px 0; }
 
 /* Admin */

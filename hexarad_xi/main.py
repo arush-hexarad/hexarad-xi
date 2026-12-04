@@ -382,6 +382,9 @@ def draft_state(viewer=Depends(require_viewer), conn=Depends(get_conn)):
         "pool": pool,
         "me": me, "admin": viewer.admin,
         "my_shortfall": squad_rules.shortfall(my_roles) if me else None,
+        # Commissioner's squad check: role picks each team still needs (all-rounders fill either gap).
+        "shortfalls": {m["id"]: squad_rules.shortfall(draft.squad_roles(conn, m["id"])) for m in order}
+        if viewer.admin else {},
         "allowed_roles": [r for r in config.ROLES if squad_rules.can_add(clock_roles, r)] if on_clock else [],
         "mins": {"WK": config.MIN_WK, "BAT": config.MIN_BAT, "BOWL": config.MIN_BOWL},
     }
