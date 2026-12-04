@@ -6,7 +6,8 @@ A squad list is plain text the commissioner can edit on /admin/squad-lists:
     Joe Root | BAT
     Jamie Smith | WK
 
-The role is only used for players that have to be added; existing players keep theirs.
+The role is only used for players that have to be added; existing players keep their
+name, role and Cricsheet link. Added players are named Cricsheet-style ("S Baker").
 Players added here get a "manual-…" id. When they first appear in a Cricsheet match,
 `adopt()` moves them (and any draft pick, squad place or captaincy) onto the Cricsheet id.
 """
@@ -108,6 +109,12 @@ def initial(name: str) -> str:
     return t[0][0] if len(t) > 1 else ""
 
 
+def cricsheet_style(name: str) -> str:
+    """"Sonny Baker" -> "S Baker", "Tony de Zorzi" -> "T de Zorzi": matches the pool's naming."""
+    parts = name.split()
+    return name if len(parts) < 2 else f"{parts[0][0].upper()} {' '.join(parts[1:])}"
+
+
 def parse(text: str) -> tuple[list[tuple[str, str, str]], list[str]]:
     """Return ([(country, name, role)], problems)."""
     entries, problems, country = [], [], None
@@ -163,7 +170,7 @@ def _slug(country: str, name: str) -> str:
 def apply(conn, text: str) -> dict:
     """Match each listed player to the pool, adding anyone who isn't there."""
     entries, problems = parse(text)
-    report = {"matched": [], "loose": [], "added": [], "renamed": [], "unresolved": [], "problems": problems,
+    report = {"matched": [], "loose": [], "added": [], "unresolved": [], "problems": problems,
               "not_listed": []}
     seen = set()
     with db.transaction(conn):
@@ -180,16 +187,12 @@ def apply(conn, text: str) -> dict:
                     report["matched"].append(name)
                     continue
                 conn.execute("INSERT INTO players(id, name, display_name, country, role, role_confirmed, in_pool) "
-                             "VALUES (?, ?, ?, ?, ?, 1, 1)", (pid, name, name, country, role))
+                             "VALUES (?, ?, ?, ?, ?, 1, 1)", (pid, name, cricsheet_style(name), country, role))
                 report["added"].append(f"{name} ({country}, {role})")
                 continue
             seen.add(row["id"])
             (report["loose"] if how == "surname only" else report["matched"]).append(
                 f"{name} = {row['display_name']}" if how == "surname only" else name)
-            # Swap Cricsheet initials ("JE Root") for the full name, unless already renamed.
-            if row["display_name"] == row["name"] and row["display_name"] != name:
-                conn.execute("UPDATE players SET display_name = ? WHERE id = ?", (name, row["id"]))
-                report["renamed"].append(f"{row['name']} → {name}")
             if not row["in_pool"]:
                 conn.execute("UPDATE players SET in_pool = 1 WHERE id = ?", (row["id"],))
         countries = {c for c, _, _ in entries}
@@ -214,8 +217,10 @@ def adopt(conn, pid: str, name: str, country: str) -> bool:
         return False
     old = row["id"]
     conn.execute("INSERT INTO players(id, name, display_name, country, role, role_confirmed, in_pool, hist_tests, "
-                 "hist_points, hist_runs, hist_wickets) SELECT ?, ?, display_name, country, role, role_confirmed, "
-                 "in_pool, hist_tests, hist_points, hist_runs, hist_wickets FROM players WHERE id = ?", (pid, name, old))
+                 "hist_points, hist_runs, hist_wickets) SELECT ?, ?, CASE WHEN display_name = ? THEN ? "
+                 "ELSE display_name END, country, role, role_confirmed, "
+                 "in_pool, hist_tests, hist_points, hist_runs, hist_wickets FROM players WHERE id = ?",
+                 (pid, name, cricsheet_style(row["name"]), name, old))
     conn.execute("UPDATE picks SET player_id = ? WHERE player_id = ?", (pid, old))
     conn.execute("UPDATE squads SET player_id = ? WHERE player_id = ?", (pid, old))
     conn.execute("UPDATE managers SET captain_id = ? WHERE captain_id = ?", (pid, old))
@@ -223,3 +228,22 @@ def adopt(conn, pid: str, name: str, country: str) -> bool:
     conn.execute("DELETE FROM players WHERE id = ?", (old,))
     db.log(conn, f"Linked manually added {row['display_name']} ({country}) to Cricsheet player {name}")
     return True
+
+
+def restore_names(conn, text: str) -> int:
+    """Undo the full-name renaming done by the first version of `apply`: players listed in
+    `text` go back to their Cricsheet name, and manually added players to "S Baker" style."""
+    entries, _ = parse(text)
+    listed = {(c, tuple(_tokens(n))) for c, n, _ in entries}
+    changed = 0
+    with db.transaction(conn):
+        for p in conn.execute("SELECT id, name, display_name, country FROM players").fetchall():
+            if p["id"].startswith(MANUAL_PREFIX):
+                new = cricsheet_style(p["name"]) if p["display_name"] == p["name"] else None
+            else:
+                new = p["name"] if (p["country"], tuple(_tokens(p["display_name"]))) in listed else None
+            if new and new != p["display_name"]:
+                conn.execute("UPDATE players SET display_name = ? WHERE id = ?", (new, p["id"]))
+                changed += 1
+        db.log(conn, f"Restored Cricsheet-style names for {changed} player(s)")
+    return changed
