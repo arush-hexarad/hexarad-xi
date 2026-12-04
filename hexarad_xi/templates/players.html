@@ -8,6 +8,7 @@
   <input id="q" type="search" placeholder="Search players" oninput="filterRows()">
   <select id="fc" onchange="filterRows()"><option value="">All countries</option>{% for n in config.NATIONS %}<option>{{ n }}</option>{% endfor %}</select>
   <select id="fr" onchange="filterRows()"><option value="">All roles</option>{% for r in config.ROLES %}<option>{{ r }}</option>{% endfor %}</select>
+  <label class="small check" title="Hide players with fewer than {{ config.MIN_TESTS_FILTER }} Tests (pre-season plus this season): a pts/Test from one or two Tests is mostly noise"><input type="checkbox" id="fm" checked onchange="filterRows()"> {{ config.MIN_TESTS_FILTER }}+ Tests only</label>
   <label class="small check"><input type="checkbox" id="fa" onchange="filterRows()"> Free agents only</label>
 </div>
 <div class="table-card">
@@ -24,7 +25,7 @@
   </tr></thead>
   <tbody>
   {% for r in rows %}
-  <tr data-name="{{ r.display_name|lower }}" data-country="{{ r.country }}" data-role="{{ r.role }}" data-free="{{ 0 if r.owner else 1 }}"
+  <tr data-name="{{ r.display_name|lower }}" data-country="{{ r.country }}" data-role="{{ r.role }}" data-free="{{ 0 if r.owner else 1 }}" data-alltests="{{ r.hist_tests + r.tests }}"
       data-player="{{ r.country }}|{{ r.display_name }}" data-owner="{{ r.owner or '' }}" data-histtests="{{ r.hist_tests }}"
       data-histavg="{{ r.hist_avg if r.hist_avg is not none else '' }}" data-tests="{{ r.tests }}" data-points="{{ r.points }}" data-average="{{ r.average }}">
     <td class="player">{{ flag(r.country) }}<a href="/players/{{ r.id }}">{{ r.display_name }}</a></td>
@@ -49,12 +50,14 @@
   const state = {key: table.dataset.defaultSort, dir: 'desc'};
   HXI.headers(table, state, () => HXI.sortRows(table, state));
   HXI.sortRows(table, state);
+  filterRows();
 })();
 function filterRows(){
   const q=document.getElementById('q').value.toLowerCase(), c=document.getElementById('fc').value,
-        r=document.getElementById('fr').value, a=document.getElementById('fa').checked;
+        r=document.getElementById('fr').value, a=document.getElementById('fa').checked,
+        m=document.getElementById('fm').checked ? {{ config.MIN_TESTS_FILTER }} : 0;
   document.querySelectorAll('#pool tbody tr[data-name]').forEach(tr=>{
-    const show=tr.dataset.name.includes(q)&&(!c||tr.dataset.country===c)&&(!r||tr.dataset.role===r)&&(!a||tr.dataset.free==='1');
+    const show=tr.dataset.name.includes(q)&&(!c||tr.dataset.country===c)&&(!r||tr.dataset.role===r)&&(!a||tr.dataset.free==='1')&&+tr.dataset.alltests>=m;
     tr.style.display=show?'':'none';
   });
 }

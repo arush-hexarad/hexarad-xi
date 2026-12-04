@@ -47,10 +47,11 @@ function render() {
 
 function renderPool() {
   const q = el('q').value.toLowerCase(), c = el('fc').value, r = el('fr').value;
+  const minTests = el('fm').checked ? (window.MIN_TESTS || 0) : 0;
   const allowed = new Set(state.allowed_roles), pickable = canPick();
   const type = SORT_TYPES[sort.key];
   const rows = state.pool
-    .filter(p => p.name.toLowerCase().includes(q) && (!c || p.country === c) && (!r || p.role === r))
+    .filter(p => p.name.toLowerCase().includes(q) && (!c || p.country === c) && (!r || p.role === r) && (p.tests || 0) >= minTests)
     .sort((a, b) => HXI.compare(HXI.value(sortValue(a, sort.key), type), HXI.value(sortValue(b, sort.key), type), sort.dir)
       || HXI.compare(HXI.value(sortValue(a, 'player'), 'text'), HXI.value(sortValue(b, 'player'), 'text'), 'asc'));
   el('pool').querySelector('tbody').innerHTML = rows.slice(0, 300).map(p => {
@@ -60,7 +61,7 @@ function renderPool() {
       <td class="num hide-sm">${p.tests || ''}</td><td class="num hide-sm">${p.runs || ''}</td><td class="num hide-sm">${p.wickets || ''}</td>
       <td class="num"><strong>${p.avg ?? '–'}</strong></td>
       <td>${pickable ? `<button class="small" ${ok ? '' : 'disabled'} ${title} onclick="pick('${esc(p.id)}', '${esc(p.name).replace(/'/g, '')}')">Pick</button>` : ''}</td></tr>`;
-  }).join('') || '<tr><td colspan="7" class="muted">No players match.</td></tr>';
+  }).join('') || `<tr><td colspan="7" class="muted">No players match.${el('fm').checked ? ` Untick “${window.MIN_TESTS}+ Tests only” to see players with fewer Tests.` : ''}</td></tr>`;
 }
 
 function renderBoard() {
@@ -105,7 +106,7 @@ async function pick(id, name) {
   } finally { busy = false; load(); }
 }
 
-['q', 'fc', 'fr'].forEach(id => el(id).addEventListener('input', () => state && renderPool()));
+['q', 'fc', 'fr', 'fm'].forEach(id => el(id).addEventListener('input', () => state && renderPool()));
 HXI.headers(el('pool'), sort, () => state && renderPool());
 // Poll fast while picks are happening, slowly before the start, and stop once it's over.
 async function loop() {

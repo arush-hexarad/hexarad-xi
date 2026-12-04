@@ -56,6 +56,8 @@ FLAG_CODES = {
 
 # --- Season maths -------------------------------------------------------------
 MIN_DIVISOR = 3          # season score = points / max(Tests played, 3)
+# Player lists hide players with fewer Tests than this by default (small samples skew pts/Test).
+MIN_TESTS_FILTER = 4
 CAPTAIN_MULTIPLIER = 1.5
 
 # --- Scoring ------------------------------------------------------------------
