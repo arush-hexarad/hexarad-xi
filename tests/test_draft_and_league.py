@@ -158,3 +158,27 @@ def test_country_abbreviations():
     from hexarad_xi.main import flag
     assert "RSA" in str(flag("South Africa")) or "za.svg" in str(flag("South Africa"))
     assert ">WI<" in str(flag("West Indies"))
+
+
+def test_free_agent_only_scores_from_tests_after_joining(conn):
+    from tests.cricsheet_builder import build_match
+    aus = ["Drafted"] + [f"A{i}" for i in range(9)] + ["Pickup"]
+    nz = [f"N{i}" for i in range(11)]
+    card = [("N0", 0, "b", "Pickup", None), ("N1", 0, "b", "Drafted", None)]
+    t1 = build_match(("Australia", "New Zealand"), {"Australia": aus, "New Zealand": nz},
+                     [("New Zealand", card)], date="2026-12-10", result="draw")
+    t2 = build_match(("Australia", "New Zealand"), {"Australia": aus, "New Zealand": nz},
+                     [("New Zealand", card)], date="2026-12-20", result="draw")
+    t2["info"]["event"]["match_number"] = 2
+    ingest_season(conn, [("t1", t1), ("t2", t2)])
+    add_managers(conn, 1)
+    conn.execute("INSERT INTO squads(player_id, manager_id, via) VALUES (?, 1, 'draft')", (person_id("Drafted"),))
+    # Picked up on day 3 of the first Test: only the second Test should count.
+    conn.execute("INSERT INTO squads(player_id, manager_id, via, added_at) VALUES (?, 1, 'admin', '2026-12-12 09:00:00')",
+                 (person_id("Pickup"),))
+    squad = {p["name"]: p for p in league.leaderboard(conn)[0]["squad"]}
+    assert squad["Drafted"]["tests"] == 2 and squad["Drafted"]["joined"] is None
+    assert squad["Pickup"]["tests"] == 1 and squad["Pickup"]["joined"] == "2026-12-12"
+    assert squad["Pickup"]["points"] == squad["Drafted"]["points"] // 2  # same per-Test haul, half the Tests
+    # The player's own season record is unchanged.
+    assert league.player_season(conn)[person_id("Pickup")]["tests"] == 2

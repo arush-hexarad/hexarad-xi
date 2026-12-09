@@ -589,6 +589,12 @@ def release(player_id: str = Form(...), viewer=Depends(require_admin), conn=Depe
 @app.post("/admin/squads/add")
 def add_to_squad(manager_id: int = Form(...), player_id: str = Form(...), viewer=Depends(require_admin),
                  conn=Depends(get_conn)):
+    roles = draft.squad_roles(conn, manager_id)
+    role = conn.execute("SELECT role FROM players WHERE id = ?", (player_id,)).fetchone()
+    if len(roles) >= config.SQUAD_SIZE:
+        return back("/admin", err=f"That squad already has {config.SQUAD_SIZE} players. Release someone first.")
+    if role and not squad_rules.can_add(roles, role["role"]):
+        return back("/admin", err=f"Adding a {role['role']} would leave that squad unable to field a legal XI.")
     try:
         with db.transaction(conn):
             conn.execute("INSERT INTO squads(player_id, manager_id, via) VALUES (?, ?, 'admin')", (player_id, manager_id))

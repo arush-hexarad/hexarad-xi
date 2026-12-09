@@ -74,7 +74,7 @@
 
 <section class="card">
   <h2>Squad changes</h2>
-  <p class="small muted">For injuries or agreed swaps. Released players go back to free agency.</p>
+  <p class="small muted">For injuries or agreed swaps. Released players go back to free agency. A pickup only scores from Tests starting after today, so a player added mid-Test doesn't count that Test.</p>
   <div class="inline">
   <form method="post" action="/admin/squads/release" class="inline">
     <select name="player_id">{% for t in squads %}{% for p in t.squad %}<option value="{{ p.id }}">{{ t.manager.name }}: {{ p.display_name }}</option>{% endfor %}{% endfor %}</select>

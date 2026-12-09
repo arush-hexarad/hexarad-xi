@@ -13,7 +13,7 @@
   <tbody>
   {% for p in entry.squad %}
   <tr class="{{ '' if p.counting else 'bench' }}">
-    <td class="player">{{ flag(p.country) }}<a href="/players/{{ p.id }}">{{ p.display_name }}</a>{% if p.captain %} <span class="tag">C</span>{% endif %}</td>
+    <td class="player">{{ flag(p.country) }}<a href="/players/{{ p.id }}">{{ p.display_name }}</a>{% if p.captain %} <span class="tag">C</span>{% endif %}{% if p.joined %} <span class="muted small" title="Picked up after the draft: only Tests starting after this date count for this team">joined {{ p.joined }}</span>{% endif %}</td>
     <td><span class="role role-{{ p.role }}">{{ p.role }}</span></td>
     <td class="num">{{ p.tests }}</td>
     <td class="num">{{ p.points }}</td>
