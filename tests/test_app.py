@@ -101,3 +101,19 @@ def test_site_is_not_indexable(client):
     r = client.get("/robots.txt")
     assert r.status_code == 200 and "Disallow: /" in r.text
     assert "noindex" in client.get("/").headers["x-robots-tag"]
+
+
+def test_free_agent_swap_keeps_squad_size(client, conn):
+    client.get("/admin/login?token=test-admin")
+    for i, role in enumerate(["WK", "BAT", "BOWL", "AR", "BAT", "BOWL"]):
+        conn.execute("INSERT INTO players(id, name, display_name, country, role) VALUES (?, ?, ?, 'Australia', ?)",
+                     (f"p{i}", f"P{i}", f"P{i}", role))
+    conn.execute("INSERT INTO managers(name, token, draft_slot, team_name) VALUES ('M', 'tok', 1, 'Team')")
+    for i in range(5):
+        conn.execute("INSERT INTO squads(player_id, manager_id) VALUES (?, 1)", (f"p{i}",))
+    r = client.post("/admin/squads/add", data={"manager_id": 1, "player_id": "p5"}, follow_redirects=False)
+    assert "already+has+5" in r.headers["location"]
+    client.post("/admin/squads/release", data={"player_id": "p4"})
+    r = client.post("/admin/squads/add", data={"manager_id": 1, "player_id": "p5"}, follow_redirects=False)
+    assert "Player+added" in r.headers["location"]
+    assert conn.execute("SELECT via FROM squads WHERE player_id = 'p5'").fetchone()[0] == "admin"

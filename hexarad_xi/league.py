@@ -28,20 +28,42 @@ def captain_locked(conn, today: date | None = None) -> bool:
     return season_started(today)
 
 
+def late_join_stats(conn, manager_id) -> dict[str, dict]:
+    """Season stats for players a team picked up after the draft, counting only Tests that
+    start after the day they joined (UTC), so a pickup mid-Test or mid-season gains nothing
+    from before it."""
+    rows = conn.execute(
+        "SELECT s.player_id, COUNT(ms.match_id) AS tests, COALESCE(SUM(ms.total), 0) AS points "
+        "FROM squads s JOIN match_scores ms ON ms.player_id = s.player_id "
+        "JOIN matches mt ON mt.id = ms.match_id "
+        "WHERE s.manager_id = ? AND s.via <> 'draft' AND mt.start_date > substr(s.added_at, 1, 10) "
+        "GROUP BY s.player_id", (manager_id,)).fetchall()
+    return {r["player_id"]: {"tests": int(r["tests"]), "points": int(r["points"]),
+                             "average": round(int(r["points"]) / max(int(r["tests"]), config.MIN_DIVISOR), 1)}
+            for r in rows}
+
+
 def leaderboard(conn) -> list[dict]:
     season = player_season(conn)
     managers = conn.execute("SELECT * FROM managers ORDER BY draft_slot, id").fetchall()
     table = []
     for m in managers:
         rows = conn.execute(
-            "SELECT p.* FROM squads s JOIN players p ON p.id = s.player_id WHERE s.manager_id = ? "
-            "ORDER BY p.display_name", (m["id"],)).fetchall()
+            "SELECT p.*, s.via, s.added_at FROM squads s JOIN players p ON p.id = s.player_id "
+            "WHERE s.manager_id = ? ORDER BY p.display_name", (m["id"],)).fetchall()
+        late = late_join_stats(conn, m["id"])
         squad = []
         for p in rows:
-            s = season.get(p["id"], {"tests": 0, "points": 0, "average": 0.0})
+            if p["via"] == "draft":
+                s = season.get(p["id"], {"tests": 0, "points": 0, "average": 0.0})
+                joined = None
+            else:
+                # Picked up after the draft: only Tests starting after the day they joined count.
+                s = late.get(p["id"], {"tests": 0, "points": 0, "average": 0.0})
+                joined = p["added_at"][:10]
             is_captain = p["id"] == m["captain_id"]
             score = s["average"] * (config.CAPTAIN_MULTIPLIER if is_captain else 1)
-            squad.append({**dict(p), **s, "captain": is_captain, "score": round(score, 1)})
+            squad.append({**dict(p), **s, "captain": is_captain, "score": round(score, 1), "joined": joined})
         xi = squad_rules.best_xi(squad)
         xi_ids = {p["id"] for p in xi}
         for p in squad:

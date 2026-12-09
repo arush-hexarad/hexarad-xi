@@ -10,6 +10,7 @@
     <li>Every men's Test starting {{ config.SEASON_START.strftime('%-d %b %Y') }} – {{ config.SEASON_END.strftime('%-d %b %Y') }} scores.</li>
     <li><strong>Per-Test scoring:</strong> a player's season score is total points ÷ max(Tests played, {{ config.MIN_DIVISOR }}). Australia's extra fixtures don't give their players an edge, and a one-off big match is divided by at least {{ config.MIN_DIVISOR }}.</li>
     <li>Your team score is your best legal XI of those per-Test scores, picked automatically. The other {{ config.SQUAD_SIZE - config.XI_SIZE }} cover injuries and players being dropped.</li>
+    <li>Free agents: the commissioner can swap an injured or dropped player for a free agent. A player picked up after the draft only scores for their new team from Tests that start after the day they join, so picking someone up during a Test doesn't count that Test.</li>
     <li>Pick a captain before {{ config.SEASON_START.strftime('%-d %b') }}: their per-Test score counts ×{{ config.CAPTAIN_MULTIPLIER }}.</li>
   </ul>
 </section>
