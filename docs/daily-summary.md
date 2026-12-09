@@ -29,7 +29,8 @@ the commentary box, sharing a beer and talking cricket long after stumps.
 - **Teams:** ranked best to worst by the day's fantasy points, as
   `1. **Team name – points.**` followed by two or three sentences: who scored, then one joke.
 - **Player of the day:** the standout performer, with the funniest line in the piece. If they're
-  undrafted, rib the managers who passed on them.
+  undrafted, a joke about it is fine, but don't blame managers for missing a debutant or a
+  late call-up nobody could have picked (Jack Clayton was on debut in Perth).
 - **Footnote:** raw day points from the scorecard, before per-Test averaging, and whether captains'
   ×1.5 is included.
 - **Tone:** Australian in voice, but light on slang. Use plain Australian phrasing, not a pile of
