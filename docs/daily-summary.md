@@ -46,7 +46,7 @@ the commentary box, sharing a beer and talking cricket long after stumps.
 
 ## Example: Day 1, first Test, Perth (the version the commissioner sent)
 
-> G'day - our first daily summary - Bruce "Bazza" Ballantyne here. It's stumps in Perth, Australia are 294/6, and the innings of the day came from a man all five of you left on the shelf.
+> G'day - our first daily summary - Bruce "Bazza" Ballantyne here direct from Perth, where Australia are 294/6, and the innings of the day came from a man all five of you left on the shelf.
 >
 > 1. Butter Fingers – 105. Cam Green made 59 and Nathan Smith removed Renshaw. Better still, a team called Butter Fingers held two catches. Someone check the name on the jersey.
 > 2. Sir Jadeja's Army – 85. Henry and Jamieson took a wicket each, Steve Smith made 28 and Mitchell held a catch. Nobody brilliant, nobody embarrassing.
