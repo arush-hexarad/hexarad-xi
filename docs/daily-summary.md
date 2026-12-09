@@ -35,6 +35,11 @@ the commentary box, sharing a beer and talking cricket long after stumps.
 - **Tone:** Australian in voice, but light on slang. Use plain Australian phrasing, not a pile of
   random idioms. Easy to follow; no long-winded setups.
 - **Don't mention Jadeja** (even though one team is named after him).
+- **Stick to the scorecard.** Don't describe how a player batted or bowled (shots, technique,
+  style, how a catch was taken): the scorecard doesn't show it, so it would be made up. Jokes can
+  play on the numbers, the dismissals as listed, team names and the fantasy situation.
+- **Name every fantasy-relevant number for a team's key performer**, e.g. a bowler's wickets as well
+  as their economy.
 
 ## Scoring cheat-sheet
 
