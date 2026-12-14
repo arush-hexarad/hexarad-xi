@@ -68,10 +68,12 @@ Match +20 · in the winning XI +5. Substitute fielders score nothing.
 | Team | Players |
 |---|---|
 | The Hexacutioners' Bong | Marco Jansen, Ollie Robinson, Harry Brook, Jordan Cox, Ben Duckett, Aiden Markram, Mohammed Siraj, Temba Bavuma, Josh Hazlewood, Tom Blundell, Zak Foulkes, David Bedingham, Emilio Gay |
-| Sir Jadeja's Army | Ravindra Jadeja, Alex Carey, Jasprit Bumrah, Matt Henry, Steve Smith, Yashasvi Jaiswal, Kyle Jamieson, Daryl Mitchell, Kuldeep Yadav, Keshav Maharaj, Tristan Stubbs, Corey Rocchiccioli, Kyle Verreynne |
+| Sir Jadeja's Army | Ravindra Jadeja, Alex Carey, Jasprit Bumrah, Matt Henry, Steve Smith, Yashasvi Jaiswal, Kyle Jamieson, Daryl Mitchell, Kuldeep Yadav, Keshav Maharaj, Tristan Stubbs, Corey Rocchiccioli, Will O'Rourke |
 | Butter Fingers | Kagiso Rabada, Rishabh Pant, Shubman Gill, Glenn Phillips, Josh Tongue, Cameron Green, Nathan Smith, Henry Nicholls, Gus Atkinson, Tom Latham, Akash Deep, Jacob Bethell, Tony de Zorzi |
 | Big Sandpaper Guy | Simon Harmer, Wiaan Mulder, Travis Head, Ryan Rickelton, Scott Boland, Rachin Ravindra, Matthew Renshaw, Senuran Muthusamy, Prasidh Krishna, Jacob Duffy, Dhruv Jurel, Jake Weatherald, Sam Cook |
 | Ken's Gold Squad | Mitchell Starc, Joe Root, Jamie Smith, Devon Conway, KL Rahul, Pat Cummins, Washington Sundar, Beau Webster, Jofra Archer, Marques Ackerman, Brydon Carse, Nathan Lyon, Josh Inglis |
 
+Will O'Rourke replaced Kyle Verreynne in Sir Jadeja's Army as a draft correction (he couldn't be
+selected in the draft room because of a glitch); he was never a free agent and counts from the first Test.
 Squads change when the commissioner swaps in free agents; check the site's team pages for the latest.
 Captains aren't recorded here.
